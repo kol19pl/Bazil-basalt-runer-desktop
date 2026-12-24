@@ -51,7 +51,8 @@ jobs:
         run: |
           $file = 'installer/Product.wxs'
           $content = Get-Content $file -Raw
-          $content = $content -replace 'Version="[^"]*"', "Version=`"${{ steps.version.outputs.value }}`""
+          # -creplace: case-sensitive, żeby nie ruszyć deklaracji <?xml version="1.0"?>
+          $content = $content -creplace 'Version="[^"]*"', "Version=`"${{ steps.version.outputs.value }}`""
           Set-Content -Path $file -Value $content -Encoding UTF8
 
       - name: Budowa instalatora MSI
