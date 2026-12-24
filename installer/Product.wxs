@@ -69,7 +69,7 @@
     <CustomAction Id="LaunchApp" Directory="INSTALLFOLDER" ExeCommand="[INSTALLFOLDER]Bazil-basalt-runer.exe" Execute="deferred" Return="ignore" Impersonate="yes" />
 
     <InstallExecuteSequence>
-      <Custom Action="LaunchApp" After="InstallFinalize" Condition="NOT Installed" />
+      <Custom Action="LaunchApp" Before="InstallFinalize" Condition="NOT Installed" />
     </InstallExecuteSequence>
 
     <Icon Id="AppIcon" SourceFile="src\BasaltRunner\app.ico" />
