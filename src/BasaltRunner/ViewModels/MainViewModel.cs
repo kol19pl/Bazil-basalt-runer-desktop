@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Net.Http;
 using System.Text.Json;
@@ -461,10 +461,40 @@ public partial class MainViewModel : ObservableObject
     private async Task RunModelAsync(ModelEntry? model)
     {
         if (model is null) return;
+        // ścieżka modelu bywała zapisana bez nazwy pliku (pusty "model" w settings.json)
+        // albo jako względna — napraw na podstawie faktycznej lokalizacji pliku
+        var resolved = ResolveModelPath(model);
+        if (resolved is null)
+        {
+            StatusText = $"Nie znaleziono pliku modelu {model.Alias ?? model.Path} — pobierz go ponownie lub dodaj przez „Dodaj model”.";
+            return;
+        }
+        if (!string.Equals(resolved, model.Path, StringComparison.OrdinalIgnoreCase))
+        {
+            model.Path = resolved;
+            Persist();
+        }
         SelectedModel = model;
         _settings.LastModelPath = model.Path;
         Persist();
         await StartServerAsync();
+    }
+
+    /// <summary>Znajduje rzeczywistą ścieżkę pliku modelu: pełna ścieżka, folder modeli lub katalog silnika.</summary>
+    private string? ResolveModelPath(ModelEntry model)
+    {
+        if (string.IsNullOrWhiteSpace(model.Path)) return null;
+        if (Path.IsPathRooted(model.Path) && File.Exists(model.Path)) return model.Path;
+
+        var candidates = new List<string>();
+        var name = Path.GetFileName(model.Path);
+        if (!string.IsNullOrEmpty(name))
+        {
+            candidates.Add(Path.Combine(_modelsDir, name));
+            candidates.Add(Path.Combine(_settings.EngineDir, model.Path));
+        }
+        if (Path.IsPathRooted(model.Path)) candidates.Add(model.Path);
+        return candidates.FirstOrDefault(File.Exists);
     }
 
     [RelayCommand]
