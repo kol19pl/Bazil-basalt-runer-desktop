@@ -48,6 +48,8 @@
   <data name="LogsSection" xml:space="preserve"><value>Server logs</value></data>
 <data name="LogPanelTitle" xml:space="preserve"><value>Server logs</value></data>
 <data name="BtnShowLogs" xml:space="preserve"><value>Show logs</value></data>
+<data name="RemoveModelConfirmTitle" xml:space="preserve"><value>Remove model?</value></data>
+<data name="RemoveModelConfirmMsg" xml:space="preserve"><value>Are you sure you want to remove the model "{0}" from the list? The file on disk will remain untouched.</value></data>
 <data name="CloseLogConfirmTitle" xml:space="preserve"><value>Close the log panel?</value></data>
 <data name="CloseLogConfirmMsg" xml:space="preserve"><value>Are you sure you want to close the log panel? Server errors will not be visible until you reopen the logs.</value></data>
   <data name="LanguageSection" xml:space="preserve"><value>Language</value></data>
@@ -117,7 +119,7 @@
 
   <!-- CatalogItemViewModel -->
   <data name="Downloaded" xml:space="preserve"><value>Downloaded</value></data>
-  <data name="Incomplete" xml:space="preserve"><value>Incomplete ({0} GB)</value></data>
+  <data name="Incomplete" xml:space="preserve"><value>Incomplete ({0})</value></data>
   <data name="InProgressResume" xml:space="preserve"><value>In progress (manual resume)</value></data>
   <data name="FetchingFileList" xml:space="preserve"><value>Fetching file list...</value></data>
   <data name="NoBasaltFiles" xml:space="preserve"><value>No .basalt files in the repository.</value></data>

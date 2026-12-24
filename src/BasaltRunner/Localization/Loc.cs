@@ -15,6 +15,13 @@ public static class Loc
 {
     public static readonly string[] Supported = ["pl", "en"];
 
+    // Nazwa zbioru zasobów musi odpowiadać nazwie zasobu w zbiorze głównym (g.resources).
+    // Neutralny Strings.resx jest osadzany jako "BasaltRunner.Localization.Strings.resources"
+    // (RootNamespace + ścieżka), a satellite (pl/en) mają jawne LogicalName
+    // "Bazil-basalt-runer.BasaltRunner.Localization.Strings.{pl,en}.resources".
+    // ResourceManager najpierw szuka zbioru w zbiorze głównym, więc base name musi
+    // odpowiadać nazwie neutralnego zasobu — inaczej Loc.T rzuca
+    // MissingManifestResourceException przy pierwszym tłumaczeniu.
     private static readonly ResourceManager Res = new("BasaltRunner.Localization.Strings", typeof(Loc).Assembly);
 
     private static string _lang = DetectDefault();

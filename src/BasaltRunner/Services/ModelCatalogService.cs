@@ -40,7 +40,6 @@ public class ModelCatalogService(HttpClient http)
 
     public async Task<List<CatalogFile>> GetBasaltFilesAsync(string repoId, CancellationToken ct = default)
     {
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("BasaltRunner");
         var json = await http.GetFromJsonAsync<JsonElement>(
             $"https://huggingface.co/api/models/{repoId}?blobs=true", ct);
         var files = new List<CatalogFile>();
@@ -94,11 +93,29 @@ public class ModelCatalogService(HttpClient http)
         if (resumeFrom > 0)
             req.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(resumeFrom, null);
 
-        using var resp = await download.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
-        resp.EnsureSuccessStatusCode();
+        var resp = await download.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+        // 416 przy wznowieniu: .part jest uszkodzony lub pełny — usuwamy i pobieramy od nowa
+        if (resp.StatusCode == System.Net.HttpStatusCode.RequestedRangeNotSatisfiable && resumeFrom > 0)
+        {
+            resp.Dispose();
+            try { File.Delete(tmpPath); } catch { /* best effort */ }
+            resumeFrom = 0;
+            using var retryReq = new HttpRequestMessage(HttpMethod.Get, url);
+            resp = await download.SendAsync(retryReq, HttpCompletionOption.ResponseHeadersRead, ct);
+        }
+        using (resp)
+        {
+            resp.EnsureSuccessStatusCode();
+            await WriteDownloadAsync(resp, tmpPath, destPath, resumeFrom, file.Size, progress, ct);
+        }
+        return destPath;
+    }
 
+    private static async Task WriteDownloadAsync(HttpResponseMessage resp, string tmpPath, string destPath,
+        long resumeFrom, long expectedSize, IProgress<(double pct, string speedText)> progress, CancellationToken ct)
+    {
         // przy 206 ContentLength to rozmiar fragmentu; przy 200 — pełny plik
-        long total = resumeFrom + (resp.Content.Headers.ContentLength ?? Math.Max(file.Size - resumeFrom, 0));
+        long total = resumeFrom + (resp.Content.Headers.ContentLength ?? Math.Max(expectedSize - resumeFrom, 0));
 
         long done = resumeFrom;
         var started = DateTime.UtcNow;
@@ -144,6 +161,5 @@ public class ModelCatalogService(HttpClient http)
             // .part zostaje na dysku — kolejne pobranie wznowi od tego miejsca
             throw;
         }
-        return destPath;
     }
 }

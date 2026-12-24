@@ -12,7 +12,14 @@ public partial class ModelEntry : CommunityToolkit.Mvvm.ComponentModel.Observabl
 
     public string? Alias { get; set; }
 
+    /// <summary>
+    /// GPU jako liczba dla ustawień ("0".."3"); null = wartość silnika.
+    /// Opcja "all" (wszystkie karty) jest zapisywana w GpuAll i nie trafia do configu silnika.
+    /// </summary>
     public int? Gpu { get; set; }
+
+    /// <summary>True gdy wybrano "all" (wszystkie karty GPU).</summary>
+    public bool GpuAll { get; set; }
 
     [JsonPropertyName("gpu-mode")]
     public string? GpuMode { get; set; }
@@ -34,6 +41,7 @@ public partial class ModelEntry : CommunityToolkit.Mvvm.ComponentModel.Observabl
     }
 
     /// <summary>Maksymalny kontekst wspierany przez model (informacyjnie, np. z opisu katalogu).</summary>
+    [JsonIgnore]
     public int? MaxContextSupported
     {
         get => _maxContextSupported;

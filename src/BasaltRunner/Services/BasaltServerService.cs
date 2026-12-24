@@ -30,11 +30,16 @@ public class BasaltServerService
             CreateNoWindow = true,
         };
         _process = Process.Start(psi) ?? throw new InvalidOperationException(Localization.Loc.T("ProcessStartFailed"));
+        // bez EnableRaisingEvents zdarzenie Exited nigdy nie zostanie wyzwolone
+        _process.EnableRaisingEvents = true;
         _process.OutputDataReceived += (_, e) => { if (e.Data != null) LogReceived?.Invoke(e.Data); };
         _process.ErrorDataReceived += (_, e) => { if (e.Data != null) LogReceived?.Invoke(e.Data); };
         _process.Exited += (_, _) =>
         {
-            LogReceived?.Invoke(Localization.Loc.F("ProcessExited", _process?.ExitCode));
+            var proc = _process;
+            int? exitCode = null;
+            try { exitCode = proc?.ExitCode; } catch { /* process may be gone */ }
+            LogReceived?.Invoke(Localization.Loc.F("ProcessExited", exitCode));
             _process = null;
             Stopped?.Invoke();
         };
@@ -44,11 +49,14 @@ public class BasaltServerService
 
     public void Stop()
     {
-        if (_process is not { HasExited: false }) return;
+        var proc = _process;
+        if (proc is not { HasExited: false }) return;
         try
         {
-            if (!_process.WaitForExit(5000))
-                _process.Kill(entireProcessTree: true);
+            if (!proc.WaitForExit(5000))
+                proc.Kill(entireProcessTree: true);
+            // dajmy handlerowi Exited czas na sprzątanie, zanim wyczyścimy stan
+            proc.WaitForExit(2000);
         }
         catch { /* process may have exited already */ }
         finally

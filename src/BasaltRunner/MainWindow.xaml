@@ -98,7 +98,7 @@
                     </DockPanel>
                     <TextBlock Text="{Binding SelectedCatalogItem.Details}" TextWrapping="Wrap" Margin="0,0,0,8"/>
                     <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,12">
-                        <Hyperlink NavigateUri="{Binding SelectedCatalogItem.HfUrl}" RequestNavigate="Hyperlink_RequestNavigate"><Run Text="{Binding SelectedCatalogItem.HfUrl, Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=OpenInHF}"/></Hyperlink>
+                        <Hyperlink NavigateUri="{Binding SelectedCatalogItem.HfUrl}" RequestNavigate="Hyperlink_RequestNavigate"><Run Text="{Binding SelectedCatalogItem.HfUrl, Mode=OneWay, Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=OpenInHF}"/></Hyperlink>
                     </TextBlock>
                     <Separator Background="{StaticResource BorderBrush}" Margin="0,0,0,10"/>
                     <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BasaltFilesToDownload}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>

@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Net.Http;
+using System.Text;
 using System.Text.Json;
 using BasaltRunner.Models;
 using BasaltRunner.Services;
@@ -18,7 +20,15 @@ public record LanguageOption(string Code, string Label);
 public partial class MainViewModel : ObservableObject
 {
     private readonly AppSettings _settings;
-    private static readonly HttpClient SharedHttp = new();
+    private static readonly HttpClient SharedHttp = CreateSharedHttp();
+
+    private static HttpClient CreateSharedHttp()
+    {
+        // UserAgent ustawiany raz — ParseAdd przy każdym żądaniu tylko dokleja duplikaty
+        var http = new HttpClient();
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("BasaltRunner");
+        return http;
+    }
     private readonly EngineService _engineService = new(SharedHttp);
     private readonly ModelCatalogService _catalogService = new(SharedHttp);
     private readonly AppUpdateService _appUpdateService = new(SharedHttp);
@@ -45,9 +55,6 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private CatalogItemViewModel? _selectedCatalogItem;
     [ObservableProperty] private int _port = 8080;
 
-    /// <summary>Wywoływane gdy użytkownik potwierdza brak silnika — aplikacja przechodzi do ustawień.</summary>
-    public event Action? NavigateToSettings;
-
     public string ModelsDir => _modelsDir;
 
     public string ModelsDirText => Localization.Loc.F("ModelsDirText", _modelsDir);
@@ -60,6 +67,11 @@ public partial class MainViewModel : ObservableObject
         foreach (var m in _settings.Models) Models.Add(m);
         Port = _settings.Port;
         MonitorUrl = $"http://127.0.0.1:{_settings.Port}";
+        _modelsDir = string.IsNullOrWhiteSpace(_settings.ModelsDir)
+            ? Path.Combine(_settings.DataDir, "models")
+            : _settings.ModelsDir;
+        // stan silnika MUSI być odświeżony przed wyborem domyślnej zakładki
+        RefreshEngineState();
         // domyślna zakładka: Ustawienia gdy brak silnika, inaczej Pobrane modele (jeśli są) lub Katalog
         SelectedTab = !EngineReady ? 3 : Models.Count > 0 ? 1 : 0;
         // przywróć ostatnio używany model
@@ -68,9 +80,6 @@ public partial class MainViewModel : ObservableObject
         // przywróć ostatnio użyte źródło silnika
         SelectedEngineSource = EngineSources.FirstOrDefault(s =>
             string.Equals(s.Repo, _settings.EngineSourceRepo, StringComparison.OrdinalIgnoreCase)) ?? EngineSources[0];
-        _modelsDir = string.IsNullOrWhiteSpace(_settings.ModelsDir)
-            ? Path.Combine(_settings.DataDir, "models")
-            : _settings.ModelsDir;
         foreach (var item in ModelCatalogService.Catalog)
             Catalog.Add(new CatalogItemViewModel(item, _catalogService, _modelsDir));
         _server.LogReceived += line => AppendLog(line);
@@ -100,7 +109,7 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(UpdateNoticeText));
         OnPropertyChanged(nameof(AppVersionText));
         OnPropertyChanged(nameof(AppUpdateNoticeText));
-        if (!string.IsNullOrEmpty(RecommendedEngineText)) RefreshRecommendedEngine();
+        if (!string.IsNullOrEmpty(RecommendedEngineText)) _ = RefreshRecommendedEngineAsync();
         foreach (var item in Catalog) item.RaiseLocalizedProperties();
         foreach (var m in Models) m.RefreshContextInfo();
     }
@@ -174,14 +183,26 @@ public partial class MainViewModel : ObservableObject
     // --- Pomocnicze ---
 
     private const int MaxLogLines = 5000;
+    private readonly StringBuilder _logBuffer = new();
+    private int _logLines;
 
     private void AppendLog(string line)
     {
-        LogText += line + Environment.NewLine;
-        // tniemy logi, żeby nie rosły w nieskończoność
-        var lines = LogText.Split('\n');
-        if (lines.Length > MaxLogLines)
-            LogText = string.Join('\n', lines[^MaxLogLines..]);
+        _logBuffer.Append(line).Append(Environment.NewLine);
+        _logLines++;
+        // tniemy rzadko (co 500 linii), żeby nie przycinać przy każdej linii
+        if (_logLines > MaxLogLines + 500)
+        {
+            var text = _logBuffer.ToString();
+            var lines = text.Split('\n');
+            if (lines.Length > MaxLogLines)
+            {
+                _logBuffer.Clear();
+                _logBuffer.Append(string.Join('\n', lines[^MaxLogLines..]));
+                _logLines = MaxLogLines;
+            }
+        }
+        LogText = _logBuffer.ToString();
     }
 
     // --- Panel logów na dole okna ---
@@ -221,7 +242,6 @@ public partial class MainViewModel : ObservableObject
     {
         if (EngineReady) return true;
         SelectedTab = 3;
-        NavigateToSettings?.Invoke();
         return false;
     }
 
@@ -235,6 +255,13 @@ public partial class MainViewModel : ObservableObject
     partial void OnPortChanged(int value)
     {
         if (value is < 1 or > 65535) return;
+        // serwer nasłuchuje na porcie z czasu startu — przywracamy poprzednią wartość
+        if (ServerRunning && value != _settings.Port)
+        {
+            StatusText = Localization.Loc.T("StopServerFirst");
+            Port = _settings.Port;
+            return;
+        }
         _settings.Port = value;
         MonitorUrl = $"http://127.0.0.1:{value}";
         Persist();
@@ -268,7 +295,7 @@ public partial class MainViewModel : ObservableObject
     }
 
     /// <summary>Detekcja karty NVIDIA przez nvidia-smi; zwraca np. "NVIDIA GeForce RTX 4070".</summary>
-    private static string? DetectGpuName()
+    private static async Task<string?> DetectGpuNameAsync()
     {
         try
         {
@@ -281,8 +308,11 @@ public partial class MainViewModel : ObservableObject
             };
             using var p = System.Diagnostics.Process.Start(psi);
             if (p is null) return null;
-            var output = p.StandardOutput.ReadToEnd().Trim();
-            p.WaitForExit(5000);
+            var outputTask = p.StandardOutput.ReadToEndAsync();
+            using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            try { await p.WaitForExitAsync(timeoutCts.Token); }
+            catch (OperationCanceledException) { try { p.Kill(); } catch { } return null; }
+            var output = (await outputTask).Trim();
             return p.ExitCode == 0 && output.Length > 0 ? output.Split('\n')[0].Trim() : null;
         }
         catch
@@ -292,9 +322,9 @@ public partial class MainViewModel : ObservableObject
     }
 
     /// <summary>Wybiera zalecane źródło silnika na podstawie wykrytej karty (informacyjnie, bez blokowania).</summary>
-    public void RefreshRecommendedEngine()
+    public async Task RefreshRecommendedEngineAsync()
     {
-        var gpu = DetectGpuName();
+        var gpu = await DetectGpuNameAsync();
         if (gpu is null)
         {
             RecommendedEngineText = Localization.Loc.T("NoNvidiaGpu");
@@ -333,7 +363,8 @@ public partial class MainViewModel : ObservableObject
         {
             var repo = SelectedEngineSource?.Repo ?? _settings.EngineSourceRepo ?? EngineSources[0].Repo;
             var latest = await _engineService.GetLatestWindowsReleaseAsync(repo);
-            if (latest is null || latest.TagName == _settings.EngineVersion) return;
+            // porównujemy numerycznie (tag bywa "v1.2.3" albo "1.2.3")
+            if (latest is null || CompareVersions(latest.TagName, _settings.EngineVersion) <= 0) return;
             AvailableEngineUpdate = latest;
             // automatycznie ustaw wersję do pobrania na najnowszą
             SelectedEngineRelease = EngineReleases.FirstOrDefault(r => r.TagName == latest.TagName) ?? latest;
@@ -428,7 +459,15 @@ public partial class MainViewModel : ObservableObject
             var progress = new Progress<string>(msg => StatusText = msg);
             var msiPath = await _appUpdateService.DownloadMsiAsync(AvailableAppUpdate, progress, ct);
             StatusText = Localization.Loc.T("AppUpdateReady");
-            AppUpdateService.RunInstaller(msiPath);
+            if (AppUpdateService.RunInstaller(msiPath))
+            {
+                // instalator wystartował — zamykamy aplikację, żeby msiexec mógł podmienić pliki
+                Application.Current?.Dispatcher.BeginInvoke(() => Application.Current.Shutdown());
+            }
+            else
+            {
+                StatusText = Localization.Loc.F("DownloadError", Localization.Loc.T("ProcessStartFailed"));
+            }
         }
         catch (OperationCanceledException)
         {
@@ -479,6 +518,11 @@ public partial class MainViewModel : ObservableObject
     private async Task DownloadEngineAsync()
     {
         if (Busy || IsDownloadingEngine) return;
+        if (ServerRunning)
+        {
+            StatusText = Localization.Loc.T("StopServerFirst");
+            return;
+        }
         IsDownloadingEngine = true;
         _downloadCts = new CancellationTokenSource();
         var ct = _downloadCts.Token;
@@ -497,17 +541,11 @@ public partial class MainViewModel : ObservableObject
                 StatusText = Localization.Loc.T("NoWindowsArchive");
                 return;
             }
-            var progress = new Progress<string>(msg =>
+            var progress = new Progress<(int pct, string msg)>(t =>
             {
-                StatusText = msg;
-                if (msg.Contains('%') && int.TryParse(msg.Split('%')[0].Split(':').Last().Trim(), out var pct))
-                    DownloadProgress = pct;
+                StatusText = t.msg;
+                DownloadProgress = t.pct;
             });
-            if (ServerRunning)
-            {
-                StatusText = Localization.Loc.T("StopServerFirst");
-                return;
-            }
             await _engineService.DownloadAndExtractAsync(release, _settings.EngineDir, progress, ct);
             _settings.EngineVersion = release.TagName;
             _settings.EngineSourceRepo = source.Repo;
@@ -567,15 +605,16 @@ public partial class MainViewModel : ObservableObject
         file.Parent.CancelDownload(file);
     }
 
-    /// <summary>Wyciąga maksymalny kontekst z opisu katalogu, np. "Kontekst 262K tokenów" → 268435456... (262144).</summary>
+    /// <summary>Wyciąga maksymalny kontekst z opisu katalogu, np. "Kontekst 262K tokenów" → 268288 (262*1024).</summary>
     private static int? ParseContextFromDescription(string? description)
     {
         if (string.IsNullOrEmpty(description)) return null;
-        var m = System.Text.RegularExpressions.Regex.Match(description, @"(\d+)\s*[KkMm]");
+        var m = System.Text.RegularExpressions.Regex.Match(description, @"(\d+(?:[.,]\d+)?)\s*[KkMm]");
         if (!m.Success) return null;
-        if (!int.TryParse(m.Groups[1].Value, out var n)) return null;
+        if (!double.TryParse(m.Groups[1].Value, NumberStyles.Number, CultureInfo.InvariantCulture, out var n)) return null;
         var unit = description[m.Index + m.Length - 1];
-        return unit is 'K' or 'k' ? n * 1024 : n * 1024 * 1024;
+        var tokens = unit is 'K' or 'k' ? n * 1024 : n * 1024 * 1024;
+        return tokens > int.MaxValue ? null : (int)tokens;
     }
 
     [RelayCommand]
@@ -602,6 +641,12 @@ public partial class MainViewModel : ObservableObject
     private void RemoveModel(ModelEntry? model)
     {
         if (model is null) return;
+        var result = MessageBox.Show(
+            Localization.Loc.F("RemoveModelConfirmMsg", model.Alias ?? Path.GetFileNameWithoutExtension(model.Path)),
+            Localization.Loc.T("RemoveModelConfirmTitle"),
+            MessageBoxButton.OKCancel,
+            MessageBoxImage.Question);
+        if (result != MessageBoxResult.OK) return;
         Models.Remove(model);
         if (SelectedModel == model) SelectedModel = null;
         if (_settings.LastModelPath == model.Path) _settings.LastModelPath = null;
@@ -669,7 +714,7 @@ public partial class MainViewModel : ObservableObject
         if (ServerRunning)
         {
             StatusText = Localization.Loc.F("StoppingPreviousModel", model.Alias);
-            StopServer();
+            await StopServerAsync();
             await Task.Delay(500); // daj procesowi czas na zwolnienie VRAM
         }
         await StartServerAsync();
@@ -752,10 +797,6 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty] private string _modelLoadingText = "";
 
-    /// <summary>Formatuje rozmiar bajtów jako czytelną etykietę (GB/MB).</summary>
-    private static string FormatSize(long bytes) => bytes >= 1024L * 1024 * 1024
-        ? $"{bytes / (1024.0 * 1024.0 * 1024.0):N1} GB"
-        : $"{bytes / (1024.0 * 1024.0):N0} MB";
 
     /// <summary>
     /// Tekst nakładki ładowania: nazwa modelu, rozmiar danych do wczytania
@@ -771,7 +812,7 @@ public partial class MainViewModel : ObservableObject
             {
                 var size = new FileInfo(SelectedModel.Path).Length;
                 sb.AppendLine();
-                sb.Append(Localization.Loc.F("LoadingModelData", FormatSize(size)));
+                sb.Append(Localization.Loc.F("LoadingModelData", SizeFormatter.Format(size)));
             }
             var target = SelectedModel?.Gpu is int g ? Localization.Loc.F("LoadingModelGpu", g) : Localization.Loc.T("LoadingModelAuto");
             sb.AppendLine();
@@ -839,21 +880,32 @@ public partial class MainViewModel : ObservableObject
         var engineDir = _settings.EngineDir;
         if (!Directory.Exists(engineDir)) return true;
 
+        // synchronizacja jest droga (może trwać długo) — wykonujemy ją tylko przy zmianie wersji silnika
+        var syncMarker = Path.Combine(engineDir, ".uv-synced-version");
+        if (!string.IsNullOrEmpty(_settings.EngineVersion) && File.Exists(syncMarker))
+        {
+            try
+            {
+                if (string.Equals(File.ReadAllText(syncMarker).Trim(), _settings.EngineVersion, StringComparison.Ordinal))
+                    return true;
+            }
+            catch { /* odczyt znacznika nie może blokować startu */ }
+        }
+
         string? uv = null;
         try
         {
-            var which = Process.Start(new ProcessStartInfo("where", "uv")
+            using var which = Process.Start(new ProcessStartInfo("where", "uv")
             {
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 CreateNoWindow = true,
             });
-            if (which is null) { uv = null; }
-            else
+            if (which is not null)
             {
                 var line = await which.StandardOutput.ReadLineAsync();
-                which.WaitForExit();
+                await which.WaitForExitAsync();
                 uv = string.IsNullOrWhiteSpace(line) ? null : line.Trim();
             }
         }
@@ -895,6 +947,8 @@ public partial class MainViewModel : ObservableObject
                 StatusText = Localization.Loc.F("EngineSyncFailed", proc.ExitCode, engineDir);
                 return false;
             }
+            // znacznik: zależności są zsynchronizowane dla tej wersji silnika
+            try { File.WriteAllText(syncMarker, _settings.EngineVersion); } catch { /* best effort */ }
         }
         catch (Exception ex)
         {
@@ -906,10 +960,12 @@ public partial class MainViewModel : ObservableObject
 
     private async Task PollHealthAsync(CancellationToken ct)
     {
-        int attempts = 0;
         // czekaj aż serwer zgłosi zakończone ładowanie (loaded && !loading),
-        // bo sam serwer odpowiada już zanim model skończy się ładować
-        while (!ct.IsCancellationRequested && ServerRunning && attempts < 300)
+        // bo sam serwer odpowiada już zanim model skończy się ładować.
+        // limit 30 min; jeśli serwer raportuje aktywne ładowanie, licznik się nie zużywa
+        const int maxAttempts = 900;
+        int attempts = 0;
+        while (!ct.IsCancellationRequested && ServerRunning)
         {
             var health = await BasaltServerService.CheckHealthAsync(Port, ct);
             if (health is not null)
@@ -926,8 +982,13 @@ public partial class MainViewModel : ObservableObject
                 }
                 HealthText = Localization.Loc.T("ServerLoading");
                 StatusText = Localization.Loc.T("LoadingModel");
+                attempts = 0; // serwer żyje i ładuje model — nie zliczamy timeoutu
             }
-            attempts++;
+            else
+            {
+                attempts++;
+            }
+            if (attempts >= maxAttempts) break;
             try
             {
                 await Task.Delay(2000, ct);
@@ -1002,11 +1063,12 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void StopServer()
+    private async Task StopServerAsync()
     {
         _cts?.Cancel();
         _stoppingIntentionally = true;
-        _server.Stop();
+        // _server.Stop() może czekać do 5 s na zakończenie procesu — nie blokujemy wątku UI
+        await Task.Run(() => _server.Stop());
         _stoppingIntentionally = false;
         ServerRunning = false;
         IsModelLoading = false;

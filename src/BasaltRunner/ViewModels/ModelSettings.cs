@@ -99,7 +99,7 @@ public static class ModelSettings
         "path" => m.Path,
         "max-context" => m.MaxContext?.ToString() ?? "",
         "max-running" => m.MaxRunning?.ToString() ?? "",
-        "gpu" => m.Gpu?.ToString() ?? "",
+        "gpu" => m.GpuAll ? "all" : m.Gpu?.ToString() ?? "",
         "gpu-mode" => m.GpuMode ?? "",
         "min-free-vram-mib" => m.MinFreeVramMib?.ToString() ?? "",
         "kv" => m.Kv ?? "",
@@ -129,7 +129,10 @@ public static class ModelSettings
             case "alias": m.Alias = string.IsNullOrWhiteSpace(v) ? null : v; break;
             case "max-context": m.MaxContext = int.TryParse(v, out var mc) ? mc : null; break;
             case "max-running": m.MaxRunning = int.TryParse(v, out var mr) ? mr : null; break;
-            case "gpu": m.Gpu = int.TryParse(v, out var g) ? g : null; break;
+            case "gpu":
+                m.GpuAll = v == "all";
+                m.Gpu = !m.GpuAll && int.TryParse(v, out var g) ? g : null;
+                break;
             case "gpu-mode": m.GpuMode = string.IsNullOrEmpty(v) ? null : v; break;
             case "min-free-vram-mib": m.MinFreeVramMib = int.TryParse(v, out var fv) ? fv : null; break;
             case "kv": m.Kv = string.IsNullOrEmpty(v) ? null : v; break;

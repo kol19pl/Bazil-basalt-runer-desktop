@@ -64,7 +64,6 @@ public partial class MainWindow : System.Windows.Window
     {
         InitializeComponent();
         var vm = new MainViewModel();
-        vm.NavigateToSettings += () => vm.SelectedTab = 3;
         DataContext = vm;
         Loaded += OnLoadedAsync;
         Closing += OnWindowClosing;
@@ -134,7 +133,7 @@ public partial class MainWindow : System.Windows.Window
         };
 
         // detekcja karty + wczytanie listy wersji silnika przy starcie (nie blokuje reszty UI)
-        vm.RefreshRecommendedEngine();
+        _ = vm.RefreshRecommendedEngineAsync();
         _ = vm.LoadEngineReleasesCommand.ExecuteAsync(null);
 
         // sprawdzenie aktualizacji zainstalowanego silnika

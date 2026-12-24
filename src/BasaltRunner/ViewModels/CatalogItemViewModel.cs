@@ -9,7 +9,7 @@ public partial class CatalogFileViewModel(CatalogFile file, CatalogItemViewModel
 {
     public CatalogFile File { get; } = file;
     public string Name => File.FileName;
-    public string SizeText => File.Size > 0 ? $"{File.Size / 1_073_741_824.0:0.0} GB" : "—";
+    public string SizeText => File.Size > 0 ? SizeFormatter.Format(File.Size) : "—";
 
     [ObservableProperty] private double _progress;
     [ObservableProperty] private bool _isDownloading;
@@ -32,7 +32,7 @@ public partial class CatalogFileViewModel(CatalogFile file, CatalogItemViewModel
                 IsDownloaded = File.Size <= 0 || local >= File.Size;
                 Status = IsDownloaded
                     ? Localization.Loc.T("Downloaded")
-                    : Localization.Loc.F("Incomplete", local / 1_073_741_824.0);
+                    : Localization.Loc.F("Incomplete", SizeFormatter.Format(local));
                 Progress = File.Size > 0 ? local * 100.0 / File.Size : 0;
             }
             else if (System.IO.File.Exists(DestPath + ".part"))
@@ -108,7 +108,8 @@ public partial class CatalogItemViewModel(CatalogItem item, ModelCatalogService 
         RefreshAllStates();
     }
 
-    private CancellationTokenSource? _downloadCts;
+    // CTS per plik — pobieranie innego pliku nie może anulować trwającego
+    private readonly Dictionary<CatalogFileViewModel, CancellationTokenSource> _downloadCts = [];
 
     public async Task DownloadAsync(CatalogFileViewModel file, CancellationToken ct = default)
     {
@@ -116,9 +117,9 @@ public partial class CatalogItemViewModel(CatalogItem item, ModelCatalogService 
         file.IsDownloading = true;
         file.Status = Localization.Loc.T("Connecting");
         file.Progress = 0;
-        _downloadCts?.Dispose();
-        _downloadCts = new CancellationTokenSource();
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, _downloadCts.Token);
+        var cts = new CancellationTokenSource();
+        _downloadCts[file] = cts;
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, cts.Token);
         try
         {
             var progress = new Progress<(double pct, string speed)>(t =>
@@ -142,14 +143,14 @@ public partial class CatalogItemViewModel(CatalogItem item, ModelCatalogService 
         finally
         {
             file.IsDownloading = false;
-            _downloadCts?.Dispose();
-            _downloadCts = null;
+            if (_downloadCts.Remove(file, out var old)) old.Dispose();
         }
     }
 
     public void CancelDownload(CatalogFileViewModel file)
     {
-        if (file.IsDownloading) _downloadCts?.Cancel();
+        if (file.IsDownloading && _downloadCts.TryGetValue(file, out var cts))
+            cts.Cancel();
     }
 }
 

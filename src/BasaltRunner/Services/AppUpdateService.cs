@@ -18,7 +18,6 @@ public class AppUpdateService(HttpClient http)
 
     public async Task<AppReleaseInfo?> GetLatestAppReleaseAsync(CancellationToken ct = default)
     {
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("BasaltRunner");
         var release = await http.GetFromJsonAsync<JsonElement>(
             $"https://api.github.com/repos/{Repo}/releases/latest", cancellationToken: ct);
         var tag = release.GetProperty("tag_name").GetString()!;
@@ -87,10 +86,22 @@ public class AppUpdateService(HttpClient http)
         }
     }
 
-    /// <summary>Uruchamia msiexec dla pobranego instalatora i kończy bieżący proces aplikacji.</summary>
-    public static void RunInstaller(string msiPath)
+    /// <summary>
+    /// Uruchamia msiexec dla pobranego instalatora i kończy bieżący proces aplikacji.
+    /// Zwraca true, gdy msiexec wystartował; przy niepowodzeniu aplikacja kontynuuje pracę.
+    /// </summary>
+    public static bool RunInstaller(string msiPath)
     {
-        Process.Start(new ProcessStartInfo("msiexec", $"/i \"{msiPath}\" /passive") { UseShellExecute = true });
-        Environment.Exit(0);
+        try
+        {
+            Process.Start(new ProcessStartInfo("msiexec", $"/i \"{msiPath}\" /passive") { UseShellExecute = true });
+            // krótkie opóźnienie, żeby msiexec zdążył wystartować przed zamknięciem aplikacji
+            Thread.Sleep(500);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 }

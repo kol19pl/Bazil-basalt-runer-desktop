@@ -27,7 +27,6 @@ public class EngineService(HttpClient http)
 
     public async Task<ReleaseInfo?> GetLatestWindowsReleaseAsync(string repo, CancellationToken ct = default)
     {
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("BasaltRunner");
         var release = await http.GetFromJsonAsync<JsonElement>($"https://api.github.com/repos/{repo}/releases/latest", cancellationToken: ct);
         return ToReleaseInfo(release);
     }
@@ -35,7 +34,6 @@ public class EngineService(HttpClient http)
     /// <summary>Zwraca wszystkie wydania (od najnowszych) posiadające archiwum windows-x64.</summary>
     public async Task<List<ReleaseInfo>> GetWindowsReleasesAsync(string repo, CancellationToken ct = default)
     {
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("BasaltRunner");
         var releases = await http.GetFromJsonAsync<List<JsonElement>>(
             $"https://api.github.com/repos/{repo}/releases?per_page=30", cancellationToken: ct) ?? [];
         var result = new List<ReleaseInfo>();
@@ -67,7 +65,8 @@ public class EngineService(HttpClient http)
             asset.Value.GetProperty("size").GetInt64());
     }
 
-    public async Task DownloadAndExtractAsync(ReleaseInfo release, string targetDir, IProgress<string> progress, CancellationToken ct = default)
+    /// <summary>Pobiera i rozpakowuje wydanie; raport postępu: procent (0-100) + komunikat.</summary>
+    public async Task DownloadAndExtractAsync(ReleaseInfo release, string targetDir, IProgress<(int pct, string msg)> progress, CancellationToken ct = default)
     {
         // pobieramy i rozpakowujemy do katalogu tymczasowego; istniejącą instalację
         // podmieniamy dopiero po pełnym sukcesie (bezpieczny powrót przy błędzie)
@@ -94,12 +93,12 @@ public class EngineService(HttpClient http)
                     if (pct != lastPct)
                     {
                         lastPct = pct;
-                        progress.Report(Localization.Loc.F("DownloadingEngine", pct, done / 1_048_576));
+                        progress.Report((pct, Localization.Loc.F("DownloadingEngine", pct, done / 1_048_576)));
                     }
                 }
             }
 
-            progress.Report(Localization.Loc.T("ExtractingArchive"));
+            progress.Report((100, Localization.Loc.T("ExtractingArchive")));
             ZipFile.ExtractToDirectory(zipPath, stagingDir);
 
             // archives unpack into a single top-level folder; flatten it
