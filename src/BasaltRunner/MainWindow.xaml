@@ -34,6 +34,10 @@
                                 Command="{Binding StopServerCommand}"
                                 IsEnabled="{Binding ServerRunning}"/>
                     </StackPanel>
+                    <Button Content="Konfiguracja VS Code" Padding="10,6" Margin="0,0,0,8"
+                            HorizontalAlignment="Stretch"
+                            ToolTip="Pokazuje konfigurację modeli do wklejenia w VS Code"
+                            Command="{Binding OpenVSCodeConfigCommand}"/>
                 </StackPanel>
 
                 <!-- Nawigacja: zakładka Monitor jako pierwsza pozycja -->
@@ -378,6 +382,46 @@
                         </ItemsControl>
                     </ScrollViewer>
                 </DockPanel>
+            </Border>
+        </Border>
+
+        <!-- Nakładka: konfiguracja VS Code -->
+        <Border Grid.ColumnSpan="2" Background="#80000000"
+                Visibility="{Binding IsVSCodeConfigOpen, Converter={x:Static local:BoolToVisibility.Instance}}">
+            <Border Background="{StaticResource BgPanel}" CornerRadius="12" Margin="60,30" MaxWidth="720"
+                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" VerticalAlignment="Stretch">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="16,14,16,10">
+                        <Button DockPanel.Dock="Right" Content="Zamknij" Padding="12,6" Margin="8,0,0,0"
+                                Command="{Binding CloseVSCodeConfigCommand}"/>
+                        <Button DockPanel.Dock="Right" Content="Kopiuj" Padding="12,6" Style="{StaticResource AccentButton}"
+                                Command="{Binding CopyVSCodeConfigCommand}"/>
+                        <TextBlock Text="Konfiguracja VS Code" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <TextBlock DockPanel.Dock="Bottom" Margin="16,0,16,12" TextWrapping="Wrap" Style="{StaticResource Muted}"
+                               Text="Wklej zawartość do konfiguracji endpointów w VS Code (customendpoint / chat-completions)."/>
+                    <TextBox Margin="16,0,16,12" Text="{Binding VscodeConfigJson, Mode=OneWay}" IsReadOnly="True"
+                             FontFamily="Consolas" FontSize="12"
+                             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                             AcceptsReturn="True" TextWrapping="NoWrap"/>
+                </DockPanel>
+            </Border>
+        </Border>
+
+        <!-- Nakładka: ładowanie modelu -->
+        <Border Grid.ColumnSpan="2" Background="#B0000000"
+                Visibility="{Binding IsModelLoading, Converter={x:Static local:BoolToVisibility.Instance}}">
+            <Border Background="{StaticResource BgPanel}" CornerRadius="12" Padding="32,24"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+                <StackPanel Width="320">
+                    <TextBlock Text="Ładowanie modelu" FontSize="17" FontWeight="Bold" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding ModelLoadingText}" Style="{StaticResource Muted}"
+                               TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,14"/>
+                    <ProgressBar IsIndeterminate="True" Height="6"/>
+                    <TextBlock Text="Monitor otworzy się automatycznie po załadowaniu modelu."
+                               Style="{StaticResource Muted}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,12,0,0" FontSize="11"/>
+                </StackPanel>
             </Border>
         </Border>
     </Grid>

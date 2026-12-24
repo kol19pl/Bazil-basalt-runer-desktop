@@ -474,9 +474,23 @@ public partial class MainViewModel : ObservableObject
             model.Path = resolved;
             Persist();
         }
+        // jeśli ten sam model jest już uruchomiony — po prostu przejdź do monitora
+        if (ServerRunning && ReferenceEquals(SelectedModel, model))
+        {
+            SelectedCatalogItem = null;
+            SelectedTab = 4;
+            return;
+        }
         SelectedModel = model;
         _settings.LastModelPath = model.Path;
         Persist();
+        // tylko jeden model może być uruchomiony naraz — wyłącz poprzedni
+        if (ServerRunning)
+        {
+            StatusText = $"Wyłączanie poprzedniego modelu przed uruchomieniem {model.Alias}...";
+            StopServer();
+            await Task.Delay(500); // daj procesowi czas na zwolnienie VRAM
+        }
         await StartServerAsync();
     }
 
@@ -552,6 +566,11 @@ public partial class MainViewModel : ObservableObject
         File.WriteAllText(_settings.ConfigPath, JsonSerializer.Serialize(config, AppSettings.JsonOptions));
     }
 
+    /// <summary>Nakładka „ładowanie modelu” widoczna między uruchomieniem serwera a załadowaniem modelu.</summary>
+    [ObservableProperty] private bool _isModelLoading;
+
+    [ObservableProperty] private string _modelLoadingText = "";
+
     [RelayCommand]
     private async Task StartServerAsync()
     {
@@ -579,6 +598,8 @@ public partial class MainViewModel : ObservableObject
             ServerRunning = true;
             HealthText = "Serwer startuje...";
             StatusText = "Uruchamianie serwera...";
+            ModelLoadingText = $"Ładowanie modelu: {SelectedModel?.Alias ?? "model"}...";
+            IsModelLoading = true;
             _cts?.Dispose();
             _cts = new CancellationTokenSource();
             _ = PollHealthAsync(_cts.Token);
@@ -604,6 +625,13 @@ public partial class MainViewModel : ObservableObject
             {
                 HealthText = health.Loaded ? "Serwer działa — model załadowany" : "Serwer działa — ładowanie modelu...";
                 StatusText = "Serwer działa.";
+                if (health.Loaded)
+                {
+                    // model załadowany — ukryj nakładkę i przejdź do monitora
+                    IsModelLoading = false;
+                    SelectedCatalogItem = null;
+                    SelectedTab = 4;
+                }
                 return;
             }
             attempts++;
@@ -616,8 +644,68 @@ public partial class MainViewModel : ObservableObject
                 return;
             }
         }
+        IsModelLoading = false;
         if (!ct.IsCancellationRequested && ServerRunning)
             HealthText = "Serwer nie odpowiada (timeout).";
+    }
+
+    /// <summary>Nakładka z konfiguracją VS Code do skopiowania.</summary>
+    [ObservableProperty] private bool _isVSCodeConfigOpen;
+
+    [ObservableProperty] private string _vscodeConfigJson = "";
+
+    /// <summary>Buduje konfigurację VS Code (customendpoint) ze wszystkimi pobranymi modelami.</summary>
+    private string BuildVSCodeConfig()
+    {
+        var models = Models.Select(m =>
+        {
+            var id = string.IsNullOrWhiteSpace(m.Alias)
+                ? Path.GetFileNameWithoutExtension(m.Path)
+                : m.Alias;
+            // kontekst: ustawiony limit, albo maksymalny wspierany, albo 250k domyślnie
+            var context = m.MaxContext ?? m.MaxContextSupported ?? 250_000;
+            // output to nie kontekst — rozsądny limit generowanej odpowiedzi
+            const int maxOutput = 8192;
+            var vision = m.Vision is "on" or "dynamic" or "cpu";
+            return new
+            {
+                id,
+                name = $"{id} (Basalt)",
+                url = $"http://127.0.0.1:{Port}/v1/chat/completions",
+                toolCalling = true,
+                vision,
+                maxInputTokens = Math.Max(context - maxOutput, 1024),
+                maxOutputTokens = maxOutput,
+            };
+        }).ToList();
+
+        var config = new { name = "bazalt", vendor = "customendpoint", apiType = "chat-completions", models };
+        return JsonSerializer.Serialize(new[] { config },
+            new JsonSerializerOptions { WriteIndented = true });
+    }
+
+    [RelayCommand]
+    private void OpenVSCodeConfig()
+    {
+        VscodeConfigJson = BuildVSCodeConfig();
+        IsVSCodeConfigOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseVSCodeConfig() => IsVSCodeConfigOpen = false;
+
+    [RelayCommand]
+    private void CopyVSCodeConfig()
+    {
+        try
+        {
+            System.Windows.Clipboard.SetText(VscodeConfigJson);
+            StatusText = "Skopiowano konfigurację VS Code do schowka.";
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Nie udało się skopiować: {ex.Message}";
+        }
     }
 
     [RelayCommand]
@@ -626,6 +714,7 @@ public partial class MainViewModel : ObservableObject
         _cts?.Cancel();
         _server.Stop();
         ServerRunning = false;
+        IsModelLoading = false;
         HealthText = "Serwer zatrzymany";
         StatusText = "Serwer zatrzymany.";
     }
