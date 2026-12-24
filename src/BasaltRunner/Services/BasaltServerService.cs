@@ -16,8 +16,8 @@ public class BasaltServerService
 
     public void Start(string exePath, string workingDir, string configPath, int port)
     {
-        if (IsRunning) throw new InvalidOperationException("Serwer jest już uruchomiony.");
-        if (!File.Exists(exePath)) throw new FileNotFoundException("Nie znaleziono basalt.exe. Najpierw pobierz silnik.");
+        if (IsRunning) throw new InvalidOperationException(Localization.Loc.T("ServerAlreadyRunning"));
+        if (!File.Exists(exePath)) throw new FileNotFoundException(Localization.Loc.T("BasaltExeMissing"));
 
         var psi = new ProcessStartInfo
         {
@@ -29,12 +29,12 @@ public class BasaltServerService
             RedirectStandardError = true,
             CreateNoWindow = true,
         };
-        _process = Process.Start(psi) ?? throw new InvalidOperationException("Nie udało się uruchomić procesu.");
+        _process = Process.Start(psi) ?? throw new InvalidOperationException(Localization.Loc.T("ProcessStartFailed"));
         _process.OutputDataReceived += (_, e) => { if (e.Data != null) LogReceived?.Invoke(e.Data); };
         _process.ErrorDataReceived += (_, e) => { if (e.Data != null) LogReceived?.Invoke(e.Data); };
         _process.Exited += (_, _) =>
         {
-            LogReceived?.Invoke($"Proces zakończony z kodem {_process?.ExitCode}.");
+            LogReceived?.Invoke(Localization.Loc.F("ProcessExited", _process?.ExitCode));
             _process = null;
             Stopped?.Invoke();
         };
@@ -57,7 +57,7 @@ public class BasaltServerService
         }
     }
 
-    public record HealthInfo(bool Loaded, string Raw);
+    public record HealthInfo(bool Loaded, bool Loading, string Raw);
 
     // współdzielony klient — bez tworzenia nowego HttpClient przy każdym odczycie
     private static readonly HttpClient HealthHttp = new() { Timeout = TimeSpan.FromSeconds(3) };
@@ -69,7 +69,8 @@ public class BasaltServerService
             var json = await HealthHttp.GetStringAsync($"http://127.0.0.1:{port}/health", ct);
             using var doc = JsonDocument.Parse(json);
             var loaded = doc.RootElement.TryGetProperty("loaded", out var l) && l.ValueKind == JsonValueKind.True;
-            return new HealthInfo(loaded, json);
+            var loading = doc.RootElement.TryGetProperty("loading", out var ln) && ln.ValueKind == JsonValueKind.True;
+            return new HealthInfo(loaded, loading, json);
         }
         catch
         {

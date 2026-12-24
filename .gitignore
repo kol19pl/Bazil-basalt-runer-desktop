@@ -3,3 +3,6 @@ obj/
 publish/
 *.wixpdb
 install.log
+installer/*.msi
+installer/*.wixpdb
+installer/install.log

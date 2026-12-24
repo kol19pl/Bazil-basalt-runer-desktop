@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         xmlns:local="clr-namespace:BasaltRunner"
+        xmlns:loc="clr-namespace:BasaltRunner.Localization"
         mc:Ignorable="d"
         Title="Bazil-basalt-runer" Height="760" Width="1240"
         Icon="app.ico"
@@ -19,24 +20,24 @@
         <Border Grid.Column="0" Background="{StaticResource BgPanel}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top" Margin="16,18,16,14">
-                    <TextBlock Text="Bazil-basalt-runer" FontSize="17" FontWeight="Bold"/>
-                    <TextBlock Text="{Binding EngineVersion, StringFormat='Silnik: {0}'}" Style="{StaticResource Muted}" Margin="0,3,0,0"/>
+                    <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=AppTitle}" FontSize="17" FontWeight="Bold"/>
+                    <TextBlock Text="{Binding EngineVersion, Converter={x:Static loc:TrFormatConverter.Instance}, ConverterParameter=EngineVersionFormat}" Style="{StaticResource Muted}" Margin="0,3,0,0"/>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Bottom" Margin="12,0,12,14">
                     <Border Background="{StaticResource BgCard}" CornerRadius="8" Padding="10,8" Margin="0,0,0,8">
                         <TextBlock Text="{Binding HealthText}" FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource Accent}"/>
                     </Border>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                        <Button Content="Start" Padding="10,6" Margin="0,0,6,0" Style="{StaticResource AccentButton}"
+                        <Button Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnStart}" Padding="10,6" Margin="0,0,6,0" Style="{StaticResource AccentButton}"
                                 Command="{Binding StartServerCommand}"
                                 IsEnabled="{Binding ServerRunning, Converter={x:Static local:BoolInverter.Instance}}"/>
-                        <Button Content="Stop" Padding="10,6"
+                        <Button Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnStop}" Padding="10,6"
                                 Command="{Binding StopServerCommand}"
                                 IsEnabled="{Binding ServerRunning}"/>
                     </StackPanel>
-                    <Button Content="Konfiguracja VS Code" Padding="10,6" Margin="0,0,0,8"
+                    <Button Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnVSCodeConfig}" Padding="10,6" Margin="0,0,0,8"
                             HorizontalAlignment="Stretch"
-                            ToolTip="Pokazuje konfigurację modeli do wklejenia w VS Code"
+                            ToolTip="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=VSCodeConfigTooltip}"
                             Command="{Binding OpenVSCodeConfigCommand}"/>
                 </StackPanel>
 
@@ -45,26 +46,26 @@
                     <Border CornerRadius="8" Padding="14,8" Margin="2,4" Cursor="Hand"
                             local:BorderInput.SelectCommand="{Binding SelectMonitorCommand}"
                             Background="{Binding IsMonitorTab, Converter={x:Static local:BoolToBrush.Instance}}">
-                        <TextBlock Text="Monitor serwera" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=NavMonitor}" FontWeight="SemiBold"/>
                     </Border>
                     <Separator Background="{StaticResource BorderBrush}" Margin="6,6"/>
                     <Border CornerRadius="8" Padding="14,8" Margin="2,4" Cursor="Hand"
                             local:BorderInput.SelectCommand="{Binding SelectTabCommand}"
                             local:BorderInput.CommandParameter="1"
                             Background="{Binding IsModelsTab, Converter={x:Static local:BoolToBrush.Instance}}">
-                        <TextBlock Text="Pobrane modele"/>
+                        <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=NavModels}"/>
                     </Border>
                     <Border CornerRadius="8" Padding="14,8" Margin="2,4" Cursor="Hand"
                             local:BorderInput.SelectCommand="{Binding SelectTabCommand}"
                             local:BorderInput.CommandParameter="0"
                             Background="{Binding IsCatalogTab, Converter={x:Static local:BoolToBrush.Instance}}">
-                        <TextBlock Text="Katalog modeli"/>
+                        <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=NavCatalog}"/>
                     </Border>
                     <Border CornerRadius="8" Padding="14,8" Margin="2,4" Cursor="Hand"
                             local:BorderInput.SelectCommand="{Binding SelectTabCommand}"
                             local:BorderInput.CommandParameter="3"
                             Background="{Binding IsSettingsTab, Converter={x:Static local:BoolToBrush.Instance}}">
-                        <TextBlock Text="Ustawienia"/>
+                        <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=NavSettings}"/>
                     </Border>
                 </StackPanel>
             </DockPanel>
@@ -82,16 +83,16 @@
                 </ScrollViewer.Visibility>
                 <StackPanel MaxWidth="760" HorizontalAlignment="Left">
                     <DockPanel Margin="0,0,0,10">
-                        <Button DockPanel.Dock="Right" Content="← Wróć" Padding="10,5"
+                        <Button DockPanel.Dock="Right" Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnBack}" Padding="10,5"
                                 Command="{Binding CloseCatalogCommand}"/>
                         <TextBlock Text="{Binding SelectedCatalogItem.Title}" FontSize="20" FontWeight="Bold" VerticalAlignment="Center"/>
                     </DockPanel>
                     <TextBlock Text="{Binding SelectedCatalogItem.Details}" TextWrapping="Wrap" Margin="0,0,0,8"/>
                     <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,12">
-                        <Hyperlink NavigateUri="{Binding SelectedCatalogItem.HfUrl}" RequestNavigate="Hyperlink_RequestNavigate"><Run Text="Otwórz w Hugging Face"/></Hyperlink>
+                        <Hyperlink NavigateUri="{Binding SelectedCatalogItem.HfUrl}" RequestNavigate="Hyperlink_RequestNavigate"><Run Text="{Binding SelectedCatalogItem.HfUrl, Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=OpenInHF}"/></Hyperlink>
                     </TextBlock>
                     <Separator Background="{StaticResource BorderBrush}" Margin="0,0,0,10"/>
-                    <TextBlock Text="Pliki .basalt do pobrania" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                    <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BasaltFilesToDownload}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
                     <TextBlock Text="{Binding SelectedCatalogItem.Status}" FontSize="11" Foreground="#D29922" Margin="0,0,0,6"/>
                     <ItemsControl ItemsSource="{Binding SelectedCatalogItem.Files}">
                         <ItemsControl.ItemTemplate>
@@ -106,21 +107,21 @@
                                                         CommandParameter="{Binding}">
                                                     <Button.Style>
                                                         <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                                            <Setter Property="Content" Value="Pobierz"/>
+                                                            <Setter Property="Content" Value="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnDownload}"/>
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding IsDownloaded}" Value="True">
-                                                                    <Setter Property="Content" Value="Pobrano ✓"/>
+                                                                    <Setter Property="Content" Value="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnDownloaded}"/>
                                                                     <Setter Property="IsEnabled" Value="False"/>
                                                                 </DataTrigger>
                                                                 <DataTrigger Binding="{Binding IsDownloading}" Value="True">
-                                                                    <Setter Property="Content" Value="Pobieranie..."/>
+                                                                    <Setter Property="Content" Value="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnDownloading}"/>
                                                                     <Setter Property="IsEnabled" Value="False"/>
                                                                 </DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
                                                     </Button.Style>
                                                 </Button>
-                                                <Button Padding="10,5" Margin="6,0,0,0" Content="Anuluj"
+                                                <Button Padding="10,5" Margin="6,0,0,0" Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnCancel}"
                                                         Command="{Binding DataContext.CancelCatalogDownloadCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding}"
                                                         Visibility="{Binding IsDownloading, Converter={x:Static local:BoolToVisibility.Instance}}"/>
@@ -129,7 +130,7 @@
                                                 <TextBlock Text="{Binding Name}" TextWrapping="Wrap"/>
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Text="{Binding SizeText}" Style="{StaticResource Muted}" Margin="0,2,0,0"/>
-                                                    <TextBlock Text="  •  pobrano" Style="{StaticResource Muted}" Margin="0,2,0,0"
+                                                    <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=DownloadedMark}" Style="{StaticResource Muted}" Margin="0,2,0,0"
                                                                Foreground="{StaticResource Accent}"
                                                                Visibility="{Binding IsDownloaded, Converter={x:Static local:BoolToVisibility.Instance}}"/>
                                                 </StackPanel>
@@ -157,8 +158,8 @@
                 </ScrollViewer.Visibility>
                 <Grid>
                     <StackPanel Visibility="{Binding IsCatalogTab, Converter={x:Static local:BoolToVisibility.Instance}}">
-                        <TextBlock Text="Katalog modeli" FontSize="18" FontWeight="Bold" Margin="0,0,0,4"/>
-                        <TextBlock Text="Kliknij model, aby zobaczyć opis i pliki do pobrania." Style="{StaticResource Muted}" Margin="0,0,0,10"/>
+                        <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=NavCatalog}" FontSize="18" FontWeight="Bold" Margin="0,0,0,4"/>
+                        <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=CatalogHint}" Style="{StaticResource Muted}" Margin="0,0,0,10"/>
                         <ItemsControl ItemsSource="{Binding Catalog}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -188,7 +189,7 @@
 
                     <!-- Pobrane modele -->
                     <StackPanel Visibility="{Binding IsModelsTab, Converter={x:Static local:BoolToVisibility.Instance}}">
-                        <TextBlock Text="Pobrane modele" FontSize="18" FontWeight="Bold" Margin="0,0,0,4"/>
+                        <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=NavModels}" FontSize="18" FontWeight="Bold" Margin="0,0,0,4"/>
                         <TextBlock Text="{Binding ModelsDirText}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10"/>
                         <ItemsControl ItemsSource="{Binding Models}">
                             <ItemsControl.ItemTemplate>
@@ -197,21 +198,21 @@
                                             BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
                                         <DockPanel>
                                             <Button DockPanel.Dock="Right" Content="⚙" Padding="8,4" Margin="6,0,0,0"
-                                                    ToolTip="Ustawienia modelu"
+                                                    ToolTip="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=ModelSettingsTooltip}"
                                                     Command="{Binding DataContext.OpenModelSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     CommandParameter="{Binding}"/>
-                                            <Button DockPanel.Dock="Right" Content="Uruchom" Padding="10,4" Margin="6,0,0,0"
+                                            <Button DockPanel.Dock="Right" Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnRun}" Padding="10,4" Margin="6,0,0,0"
                                                     Style="{StaticResource AccentButton}"
                                                     Command="{Binding DataContext.RunModelCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     CommandParameter="{Binding}"/>
-                                            <Button DockPanel.Dock="Right" Content="Usuń" Padding="8,3" Margin="6,0,0,0"
+                                            <Button DockPanel.Dock="Right" Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnRemove}" Padding="8,3" Margin="6,0,0,0"
                                                     Command="{Binding DataContext.RemoveModelCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     CommandParameter="{Binding}"/>
                                             <StackPanel>
                                                 <TextBlock Text="{Binding Alias}" Style="{StaticResource CardTitle}"/>
                                                 <TextBlock Text="{Binding Path}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis" MaxWidth="420"/>
                                                 <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                                    <TextBlock Text="{Binding Kv, StringFormat='KV: {0}'}" Style="{StaticResource Muted}" Margin="0,0,10,0"/>
+                                                    <TextBlock Text="{Binding Kv, Converter={x:Static loc:TrFormatConverter.Instance}, ConverterParameter=KvFormat}" Style="{StaticResource Muted}" Margin="0,0,10,0"/>
                                                     <TextBlock Text="{Binding ContextInfo}" Style="{StaticResource Muted}"/>
                                                 </StackPanel>
                                             </StackPanel>
@@ -220,26 +221,26 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <Button Content="Dodaj model z dysku (.basalt)" Margin="0,8,0,0" HorizontalAlignment="Left" Padding="14,7"
+                        <Button Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnAddModel}" Margin="0,8,0,0" HorizontalAlignment="Left" Padding="14,7"
                                 Command="{Binding AddModelCommand}"/>
                     </StackPanel>
 
                     <!-- Ustawienia -->
                     <StackPanel Visibility="{Binding IsSettingsTab, Converter={x:Static local:BoolToVisibility.Instance}}">
-                        <TextBlock Text="Ustawienia" FontSize="18" FontWeight="Bold" Margin="0,0,0,10"/>
+                        <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=SettingsTitle}" FontSize="18" FontWeight="Bold" Margin="0,0,0,10"/>
                         <Border Background="{StaticResource BgCard}" CornerRadius="10" Padding="12" Margin="0,4"
                                 BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
                             <StackPanel>
-                                <TextBlock Text="Silnik Basalt" Style="{StaticResource CardTitle}"/>
-                                <TextBlock Text="{Binding EngineVersion, StringFormat='Wersja: {0}'}" Style="{StaticResource Muted}" Margin="0,3,0,8"/>
+                                <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=EngineSection}" Style="{StaticResource CardTitle}"/>
+                                <TextBlock Text="{Binding EngineVersion, Converter={x:Static loc:TrFormatConverter.Instance}, ConverterParameter=EngineVersionFormat2}" Style="{StaticResource Muted}" Margin="0,3,0,8"/>
                                 <ProgressBar Minimum="0" Maximum="100" Value="{Binding DownloadProgress}" Margin="0,0,0,8"/>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                                    <TextBlock Text="Źródło silnika:" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=EngineSourceLabel}" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                     <ComboBox Width="260" Padding="6,4"
                                               ItemsSource="{Binding EngineSources}"
                                               SelectedItem="{Binding SelectedEngineSource}"
                                               DisplayMemberPath="Label"/>
-                                    <Button Content="Odśwież listę" Padding="10,4" Margin="8,0,0,0"
+                                    <Button Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnRefreshList}" Padding="10,4" Margin="8,0,0,0"
                                             Command="{Binding LoadEngineReleasesCommand}"
                                             IsEnabled="{Binding IsLoadingReleases, Converter={x:Static local:BoolInverter.Instance}}"/>
                                 </StackPanel>
@@ -248,45 +249,45 @@
                                 <Border Background="#3A2D0F" BorderBrush="#D29922" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,0,6"
                                         Visibility="{Binding HasEngineUpdate, Converter={x:Static local:BoolToVisibility.Instance}}">
                                     <DockPanel>
-                                        <Button DockPanel.Dock="Right" Content="Pobierz aktualizację" Padding="10,4" Margin="8,0,0,0"
+                                        <Button DockPanel.Dock="Right" Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnDownloadUpdate}" Padding="10,4" Margin="8,0,0,0"
                                                 Style="{StaticResource AccentButton}"
                                                 Command="{Binding DownloadEngineCommand}"/>
                                         <TextBlock Text="{Binding UpdateNoticeText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                                     </DockPanel>
                                 </Border>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                    <TextBlock Text="Wersja do pobrania:" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=VersionToDownload}" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                     <ComboBox Width="260" Padding="6,4"
                                               ItemsSource="{Binding EngineReleases}"
                                               SelectedItem="{Binding SelectedEngineRelease}"
                                               DisplayMemberPath="TagName"/>
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal">
-                                    <Button Content="Pobierz / zaktualizuj silnik" Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Padding="14,7"
+                                    <Button Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnDownloadEngine}" Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Padding="14,7"
                                             Command="{Binding DownloadEngineCommand}"
                                             IsEnabled="{Binding Busy, Converter={x:Static local:BoolInverter.Instance}}"/>
-                                    <Button Content="Anuluj" Padding="14,7" Margin="8,0,0,0"
+                                    <Button Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnCancel}" Padding="14,7" Margin="8,0,0,0"
                                             Command="{Binding CancelDownloadEngineCommand}"
                                             Visibility="{Binding IsDownloadingEngine, Converter={x:Static local:BoolToVisibility.Instance}}"/>
                                 </StackPanel>
-                                <TextBlock Text="Źródło: Ampere (RTX 30xx), Ada (RTX 40xx) lub ogólny. Wybierz konkretną wersję z listy (np. starszą), albo zostaw puste, aby pobrać najnowszą."
+                                <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=EngineSourceHint}"
                                            Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                             </StackPanel>
                         </Border>
                         <Border Background="{StaticResource BgCard}" CornerRadius="10" Padding="12" Margin="0,8,0,4"
                                 BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
                             <StackPanel>
-                                <TextBlock Text="Folder modeli" Style="{StaticResource CardTitle}"/>
+                                <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=ModelsDirSection}" Style="{StaticResource CardTitle}"/>
                                 <TextBlock Text="{Binding ModelsDirText}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,3,0,8"/>
-                                <Button Content="Zmień lokalizację..." HorizontalAlignment="Left" Padding="14,7"
+                                <Button Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnChangeLocation}" HorizontalAlignment="Left" Padding="14,7"
                                         Command="{Binding ChangeModelsDirCommand}"/>
                             </StackPanel>
                         </Border>
                         <Border Background="{StaticResource BgCard}" CornerRadius="10" Padding="12" Margin="0,8,0,4"
                                 BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
                             <StackPanel>
-                                <TextBlock Text="Port serwera" Style="{StaticResource CardTitle}"/>
-                                <TextBlock Text="Zmiana portu wymaga restartu serwera." Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,3,0,8"/>
+                                <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=PortSection}" Style="{StaticResource CardTitle}"/>
+                                <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=PortHint}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,3,0,8"/>
                                 <TextBox Width="120" HorizontalAlignment="Left" Padding="6,4"
                                          Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}"
                                          PreviewTextInput="PortTextBox_PreviewTextInput"/>
@@ -295,9 +296,22 @@
                         <Border Background="{StaticResource BgCard}" CornerRadius="10" Padding="12" Margin="0,8,0,4"
                                 BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
                             <StackPanel>
-                                <TextBlock Text="Logi serwera" Style="{StaticResource CardTitle}" Margin="0,0,0,6"/>
+                                <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=LogsSection}" Style="{StaticResource CardTitle}" Margin="0,0,0,6"/>
                                 <TextBox Text="{Binding LogText, Mode=OneWay}" IsReadOnly="True" Height="220"
                                          VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="11"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{StaticResource BgCard}" CornerRadius="10" Padding="12" Margin="0,8,0,4"
+                                BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=LanguageSection}" Style="{StaticResource CardTitle}"/>
+                                <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=LanguageHint}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,3,0,8"/>
+                                <ComboBox Width="200" HorizontalAlignment="Left" Padding="6,4"
+                                          ItemsSource="{Binding LanguageOptions}"
+                                          DisplayMemberPath="Label"
+                                          SelectedValuePath="Code"
+                                          SelectedValue="{Binding LanguageCode, Mode=OneWay}"
+                                          SelectionChanged="LanguageCombo_SelectionChanged"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -319,7 +333,7 @@
                 <Border Grid.Row="0" Background="{StaticResource BgPanel}" Padding="14,10"
                         BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
                     <DockPanel>
-                        <TextBlock DockPanel.Dock="Left" Text="Monitor serwera" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=NavMonitor}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                         <TextBlock DockPanel.Dock="Right" Text="{Binding MonitorUrl}" Style="{StaticResource Muted}"
                                    HorizontalAlignment="Right" VerticalAlignment="Center"/>
                     </DockPanel>
@@ -335,9 +349,9 @@
                     BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" VerticalAlignment="Stretch">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="16,14,16,10">
-                        <Button DockPanel.Dock="Right" Content="Anuluj" Padding="12,6" Margin="8,0,0,0"
+                        <Button DockPanel.Dock="Right" Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnCancel}" Padding="12,6" Margin="8,0,0,0"
                                 Command="{Binding CancelModelSettingsCommand}"/>
-                        <Button DockPanel.Dock="Right" Content="Zapisz" Padding="12,6" Style="{StaticResource AccentButton}"
+                        <Button DockPanel.Dock="Right" Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnSave}" Padding="12,6" Style="{StaticResource AccentButton}"
                                 Command="{Binding SaveModelSettingsCommand}"/>
                         <TextBlock Text="{Binding SettingsEditorTitle}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
                     </DockPanel>
@@ -392,14 +406,14 @@
                     BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" VerticalAlignment="Stretch">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="16,14,16,10">
-                        <Button DockPanel.Dock="Right" Content="Zamknij" Padding="12,6" Margin="8,0,0,0"
+                        <Button DockPanel.Dock="Right" Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnClose}" Padding="12,6" Margin="8,0,0,0"
                                 Command="{Binding CloseVSCodeConfigCommand}"/>
-                        <Button DockPanel.Dock="Right" Content="Kopiuj" Padding="12,6" Style="{StaticResource AccentButton}"
+                        <Button DockPanel.Dock="Right" Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnCopy}" Padding="12,6" Style="{StaticResource AccentButton}"
                                 Command="{Binding CopyVSCodeConfigCommand}"/>
-                        <TextBlock Text="Konfiguracja VS Code" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=VSCodeConfigTitle}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
                     </DockPanel>
                     <TextBlock DockPanel.Dock="Bottom" Margin="16,0,16,12" TextWrapping="Wrap" Style="{StaticResource Muted}"
-                               Text="Wklej zawartość do konfiguracji endpointów w VS Code (customendpoint / chat-completions)."/>
+                               Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=VSCodeConfigHint}"/>
                     <TextBox Margin="16,0,16,12" Text="{Binding VscodeConfigJson, Mode=OneWay}" IsReadOnly="True"
                              FontFamily="Consolas" FontSize="12"
                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
@@ -415,11 +429,11 @@
                     HorizontalAlignment="Center" VerticalAlignment="Center"
                     BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
                 <StackPanel Width="320">
-                    <TextBlock Text="Ładowanie modelu" FontSize="17" FontWeight="Bold" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=ModelLoadingTitle}" FontSize="17" FontWeight="Bold" HorizontalAlignment="Center"/>
                     <TextBlock Text="{Binding ModelLoadingText}" Style="{StaticResource Muted}"
                                TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,14"/>
                     <ProgressBar IsIndeterminate="True" Height="6"/>
-                    <TextBlock Text="Monitor otworzy się automatycznie po załadowaniu modelu."
+                    <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=ModelLoadingHint}"
                                Style="{StaticResource Muted}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,12,0,0" FontSize="11"/>
                 </StackPanel>
             </Border>

@@ -67,12 +67,25 @@ public partial class MainWindow : System.Windows.Window
         vm.NavigateToSettings += () => vm.SelectedTab = 3;
         DataContext = vm;
         Loaded += OnLoadedAsync;
+        Closing += OnWindowClosing;
+    }
+
+    /// <summary>Zamknięcie okna: zabija proces serwera Basalt, żeby nie zostawił osieroconego procesu.</summary>
+    private void OnWindowClosing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (DataContext is MainViewModel vm) vm.Shutdown();
     }
 
     private void SettingCombo_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
         if (sender is not System.Windows.Controls.ComboBox { Tag: ViewModels.SettingRow row } cb) return;
         if (cb.SelectedItem is string label) row.SelectByLabel(label);
+    }
+
+    private void LanguageCombo_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.ComboBox cb) return;
+        if (cb.SelectedValue is string code) ((MainViewModel)DataContext).SetLanguageCommand.Execute(code);
     }
 
     private void Hyperlink_RequestNavigate(object sender, RequestNavigateEventArgs e)
@@ -94,8 +107,8 @@ public partial class MainWindow : System.Windows.Window
         if (!vm.EngineReady)
         {
             var result = MessageBox.Show(
-                "Silnik Basalt nie został jeszcze pobrany.\n\nCzy chcesz przejść do ustawień, aby go pobrać?",
-                "Bazil-basalt-runer — brak silnika",
+                Localization.Loc.T("EngineMissingMsg"),
+                Localization.Loc.T("EngineMissingTitle"),
                 MessageBoxButton.OKCancel,
                 MessageBoxImage.Warning);
             if (result == MessageBoxResult.OK)
@@ -108,22 +121,17 @@ public partial class MainWindow : System.Windows.Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Nie udało się zainicjować przeglądarki monitora: {ex.Message}",
-                "Bazil-basalt-runer", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(Localization.Loc.F("MonitorInitFailed", ex.Message),
+                Localization.Loc.T("AppTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
-        // cykliczne odświeżanie monitora gdy serwer wystartuje/zatrzyma się
-        var timer = new System.Windows.Threading.DispatcherTimer
+        // monitor odświeża się tylko przy zmianie stanu serwera (start/stop), nie cyklicznie
+        vm.PropertyChanged += (_, e) =>
         {
-            Interval = TimeSpan.FromSeconds(10),
-        };
-        timer.Tick += (_, _) =>
-        {
-            // przeładowuj tylko gdy zakładka monitora jest faktycznie widoczna
-            if (vm.ServerRunning && vm.IsMonitorTab && MonitorView.CoreWebView2 is not null)
+            if (e.PropertyName != nameof(MainViewModel.ServerRunning)) return;
+            if (vm.IsMonitorTab && MonitorView.CoreWebView2 is not null)
                 MonitorView.CoreWebView2.Reload();
         };
-        timer.Start();
 
         // detekcja karty + wczytanie listy wersji silnika przy starcie (nie blokuje reszty UI)
         vm.RefreshRecommendedEngine();

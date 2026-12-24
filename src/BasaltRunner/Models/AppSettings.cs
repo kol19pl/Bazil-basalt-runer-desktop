@@ -49,11 +49,14 @@ public partial class ModelEntry : CommunityToolkit.Mvvm.ComponentModel.Observabl
     {
         get
         {
-            var set = MaxContext.HasValue ? MaxContext.Value.ToString("N0") : "domyślny";
-            var max = MaxContextSupported.HasValue ? $" / maks. {MaxContextSupported.Value:N0}" : "";
-            return $"Kontekst: {set}{max}";
+            var set = MaxContext.HasValue ? MaxContext.Value.ToString("N0") : Localization.Loc.T("ContextDefault");
+            var max = MaxContextSupported.HasValue ? Localization.Loc.F("ContextMax", MaxContextSupported.Value) : "";
+            return Localization.Loc.F("ContextInfo", set, max);
         }
     }
+
+    /// <summary>Odświeża etykietę kontekstu po zmianie języka interfejsu.</summary>
+    public void RefreshContextInfo() => OnPropertyChanged(nameof(ContextInfo));
 
     [JsonPropertyName("max-running")]
     public int? MaxRunning { get; set; }
@@ -124,6 +127,9 @@ public class AppSettings
 
     /// <summary>Repozytorium źródłowe silnika (dunkman/Basalt-Ampere, KurrynDev13/Basalt-Ada, jesdga95/basalt).</summary>
     public string? EngineSourceRepo { get; set; }
+
+    /// <summary>Język interfejsu ("pl" / "en"); null = wykryty z języka systemu.</summary>
+    public string? Language { get; set; }
 
     public static readonly JsonSerializerOptions JsonOptions = new()
     {

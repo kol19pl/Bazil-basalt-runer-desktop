@@ -11,41 +11,31 @@ public record CatalogItem(string RepoId, string Title, string Description, strin
 
 public class ModelCatalogService(HttpClient http)
 {
-    public static readonly CatalogItem[] Catalog =
+    /// <summary>Opisy katalogu pod klucze lokalizacyjne (tłumaczone w locie wg bieżącego języka).</summary>
+    public static CatalogItem[] Catalog =>
     [
         new("jesdga/Qwen4-35B-A3B-Basalt", "Qwen4-35B-A3B",
-            "Flagowy model MoE — 35B parametrów, ~3B aktywnych.",
-            "Mixture-of-experts o łącznej wielkości 35B parametrów, z których tylko ~3B jest aktywnych na token — bardzo szybki decode nawet na kartach 8–16 GB VRAM (reszta ekspertów w RAM). Kontekst do 1M tokenów, obsługa obrazów i wideo, drafter DFlash 2 / MTP włączony domyślnie. Dostępne pakiety NVFP4 (optymalne dla Ady/Ampere) oraz STQ-Trellis v8 o mniejszym zużyciu VRAM/RAM."),
+            Localization.Loc.T("CatQwen4Desc"), Localization.Loc.T("CatQwen4Details")),
         new("jesdga/Qwen3.8-Flash-Next-Basalt", "Qwen3.8-Flash-Next",
-            "Szybki model rodziny Qwen3.8 z długim kontekstem.",
-            "Kontekst 262K tokenów (dłużej z YaRN), obsługa obrazów i wideo (dekodowanie klatek na GPU przez NVDEC), drafter MTP. Dobry wybór do aplikacji multimodalnych i długich rozmów."),
+            Localization.Loc.T("CatQwen38FlashDesc"), Localization.Loc.T("CatQwen38FlashDetails")),
         new("jesdga/Qwen3.8-27B-Basalt", "Qwen3.8-27B",
-            "Gęsty model 27B — wyższa jakość, mniejszy kontekst.",
-            "Kontekst 262K tokenów, obrazy i wideo (dekodowanie klatek na CPU), drafter DFlash 2. Model gęsty — wymaga więcej VRAM/RAM niż warianty MoE, ale daje równomiernie wysoką jakość."),
+            Localization.Loc.T("CatQwen3827BDesc"), Localization.Loc.T("CatQwen3827BDetails")),
         new("jesdga/Qwen3.6-35B-A3B-Basalt", "Qwen3.6-35B-A3B",
-            "Poprzednik Qwen4 — MoE 35B (A3B).",
-            "Mixture-of-experts 35B / ~3B aktywnych, kontekst 262K, obrazy, drafter MTP. Lżejszy od Qwen4 pod kątem wymagań VRAM przy podobnym profilu zastosowań."),
+            Localization.Loc.T("CatQwen36Desc"), Localization.Loc.T("CatQwen36Details")),
         new("jesdga/DeepSeek-V4.1-Flash-1017-Basalt", "DeepSeek-V4.1-Flash",
-            "Model o ogromnym kontekście 1M tokenów.",
-            "Kontekst 1M tokenów, obsługa obrazów, drafter DSpark. Wspierane pakiety NVFP4 oraz STQ-Trellis v8 (single GPU, split i peer multi-GPU) dla mniejszego zużycia VRAM/RAM."),
+            Localization.Loc.T("CatDeepSeekDesc"), Localization.Loc.T("CatDeepSeekDetails")),
         new("jesdga/Hy4-flash-Basalt", "Hy4-flash",
-            "Hybrydowy model od Taylora (Tencent).",
-            "Kontekst 1M tokenów, obrazy, drafter DFly2. Dostępne pakiety hybrydowe społeczności."),
+            Localization.Loc.T("CatHy4Desc"), Localization.Loc.T("CatHy4Details")),
         new("jesdga/Inkling-2-Mini-Basalt", "Inkling 2 Mini",
-            "Kompaktowy model od Thinking Machines Lab.",
-            "Kontekst 1M tokenów, obrazy, drafter DSpark. Kompaktowa alternatywa do zadań ogólnych."),
+            Localization.Loc.T("CatInklingDesc"), Localization.Loc.T("CatInklingDetails")),
         new("jesdga/Gemma-4-Basalt", "Gemma 4",
-            "Rodzina Gemma od Google (warianty 26B A4B i 31B).",
-            "Kontekst 262K tokenów, obrazy, asystujący drafter. Dostępna w kilku rozmiarach."),
+            Localization.Loc.T("CatGemmaDesc"), Localization.Loc.T("CatGemmaDetails")),
         new("jesdga/Mistral-5-Nano-Basalt", "Mistral 5 Nano",
-            "Najmniejszy model — Mistral 5 Nano.",
-            "Kontekst 1M tokenów, obrazy, drafter MTP. Bardzo lekki — dobry na słabsze karty; wspiera tensor parallelism na dwóch kartach."),
+            Localization.Loc.T("CatMistralDesc"), Localization.Loc.T("CatMistralDetails")),
         new("jesdga/Muse-Glimmer-1.5-Basalt", "Muse Glimmer 1.5",
-            "Model multimodalny z wideo.",
-            "Kontekst 1M tokenów, obrazy i wideo, drafter DFlash 2. Dostępne pakiety 8-bit MXFP8."),
+            Localization.Loc.T("CatMuseDesc"), Localization.Loc.T("CatMuseDetails")),
         new("florian862-art/ERNIE-5.5-Flash-Preview-Basalt", "ERNIE-5.5-Flash",
-            "Model od Baidu (ERNIE).",
-            "Kontekst 1M tokenów, drafter DSpark. Bez obsługi obrazów."),
+            Localization.Loc.T("CatErnieDesc"), Localization.Loc.T("CatErnieDetails")),
     ];
 
     public async Task<List<CatalogFile>> GetBasaltFilesAsync(string repoId, CancellationToken ct = default)
@@ -134,7 +124,9 @@ public class ModelCatalogService(HttpClient http)
                         var secs = Math.Max((now - started).TotalSeconds, 0.1);
                         var mbps = (done - resumeFrom) / 1_048_576.0 / secs;
                         var eta = total > done && mbps > 0 ? TimeSpan.FromSeconds((total - done) / 1_048_576.0 / mbps) : (TimeSpan?)null;
-                        var speed = $"{mbps:0.0} MB/s" + (eta is null ? "" : $" — pozostało ~{eta:mm\\:ss}");
+                        var speed = eta is null
+                            ? $"{mbps:0.0} MB/s"
+                            : Localization.Loc.F("SpeedRemaining", $"{mbps:0.0}", $"{eta:mm\\:ss}");
                         progress.Report((total > 0 ? done * 100.0 / total : 0, speed));
                         lastReport = now;
                     }

@@ -17,15 +17,12 @@ public record EngineSource(string Repo, string Label, string Description)
 
 public class EngineService(HttpClient http)
 {
-    /// <summary>Dostępne źródła silnika — kolejność = kolejność na liście w UI.</summary>
-    public static readonly EngineSource[] Sources =
+    /// <summary>Dostępne źródła silnika — kolejność = kolejność na liście w UI (etykiety tłumaczone w locie).</summary>
+    public static EngineSource[] Sources =>
     [
-        new("dunkman/Basalt-Ampere", "Basalt Ampere (RTX 30xx)",
-            "Wariant zoptymalizowany dla kart NVIDIA Ampere (RTX 30-series, sm_86)."),
-        new("KurrynDev13/Basalt-Ada", "Basalt Ada (RTX 40xx)",
-            "Wariant dla kart NVIDIA Ada Lovelace (RTX 40-series, sm_89)."),
-        new("jesdga95/basalt", "Basalt (ogólny)",
-            "Ogólne wydanie silnika Basalt — dla pozostałych kart / brak detekcji."),
+        new("dunkman/Basalt-Ampere", Localization.Loc.T("SrcAmpereLabel"), Localization.Loc.T("SrcAmpereDesc")),
+        new("KurrynDev13/Basalt-Ada", Localization.Loc.T("SrcAdaLabel"), Localization.Loc.T("SrcAdaDesc")),
+        new("jesdga95/basalt", Localization.Loc.T("SrcGeneralLabel"), Localization.Loc.T("SrcGeneralDesc")),
     ];
 
     public async Task<ReleaseInfo?> GetLatestWindowsReleaseAsync(string repo, CancellationToken ct = default)
@@ -97,12 +94,12 @@ public class EngineService(HttpClient http)
                     if (pct != lastPct)
                     {
                         lastPct = pct;
-                        progress.Report($"Pobieranie silnika: {pct}% ({done / 1_048_576} MB)");
+                        progress.Report(Localization.Loc.F("DownloadingEngine", pct, done / 1_048_576));
                     }
                 }
             }
 
-            progress.Report("Rozpakowywanie archiwum...");
+            progress.Report(Localization.Loc.T("ExtractingArchive"));
             ZipFile.ExtractToDirectory(zipPath, stagingDir);
 
             // archives unpack into a single top-level folder; flatten it
@@ -115,7 +112,7 @@ public class EngineService(HttpClient http)
             }
 
             if (!File.Exists(Path.Combine(stagingDir, "bin", "basalt.exe")))
-                throw new InvalidOperationException("Archiwum nie zawiera bin/basalt.exe — spróbuj pobrać silnik ponownie.");
+                throw new InvalidOperationException(Localization.Loc.T("ArchiveInvalid"));
 
             // atomowa podmiana: stara instalacja → .old, nowa → docelowa, stary katalog → usunięty
             var oldDir = targetDir + ".old";

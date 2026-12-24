@@ -10,6 +10,9 @@ using Microsoft.Win32;
 
 namespace BasaltRunner.ViewModels;
 
+/// <summary>Pozycja listy języków w ustawieniach.</summary>
+public record LanguageOption(string Code, string Label);
+
 public partial class MainViewModel : ObservableObject
 {
     private readonly AppSettings _settings;
@@ -24,9 +27,9 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<ModelEntry> Models { get; } = new();
     public ObservableCollection<CatalogItemViewModel> Catalog { get; } = [];
 
-    [ObservableProperty] private string _engineVersion = "brak";
-    [ObservableProperty] private string _statusText = "Silnik nie został pobrany.";
-    [ObservableProperty] private string _healthText = "Serwer zatrzymany";
+    [ObservableProperty] private string _engineVersion = "";
+    [ObservableProperty] private string _statusText = "";
+    [ObservableProperty] private string _healthText = "";
     [ObservableProperty] private bool _engineReady;
     [ObservableProperty] private bool _serverRunning;
     [ObservableProperty] private double _downloadProgress;
@@ -42,11 +45,13 @@ public partial class MainViewModel : ObservableObject
 
     public string ModelsDir => _modelsDir;
 
-    public string ModelsDirText => $"Folder modeli: {_modelsDir}";
+    public string ModelsDirText => Localization.Loc.F("ModelsDirText", _modelsDir);
 
     public MainViewModel()
     {
         _settings = AppSettings.Load();
+        Localization.Loc.Set(_settings.Language);
+        Localization.Loc.Changed += RaiseLocalizedProperties;
         foreach (var m in _settings.Models) Models.Add(m);
         Port = _settings.Port;
         MonitorUrl = $"http://127.0.0.1:{_settings.Port}";
@@ -67,9 +72,41 @@ public partial class MainViewModel : ObservableObject
         _server.Stopped += () =>
         {
             ServerRunning = false;
-            HealthText = "Serwer zatrzymany";
+            HealthText = Localization.Loc.T("ServerStopped");
         };
         RefreshEngineState();
+    }
+
+    /// <summary>Język się zmienił — odśwież wszystkie komunikaty zależne od lokalizacji.</summary>
+    private void RaiseLocalizedProperties()
+    {
+        RefreshEngineState();
+        if (!ServerRunning) HealthText = Localization.Loc.T("ServerStopped");
+        OnPropertyChanged(nameof(ModelsDirText));
+        OnPropertyChanged(nameof(UpdateNoticeText));
+        if (!string.IsNullOrEmpty(RecommendedEngineText)) RefreshRecommendedEngine();
+        foreach (var item in Catalog) item.RaiseLocalizedProperties();
+        foreach (var m in Models) m.RefreshContextInfo();
+    }
+
+    /// <summary>Języki interfejsu do wyboru w ustawieniach.</summary>
+    public LanguageOption[] LanguageOptions =>
+    [
+        new("pl", Localization.Loc.T("LangPL")),
+        new("en", Localization.Loc.T("LangEN")),
+    ];
+
+    /// <summary>Kod bieżącego języka (do zaznaczenia w combie w ustawieniach).</summary>
+    public string LanguageCode => Localization.Loc.Lang;
+
+    /// <summary>Ustawia język interfejsu i zapisuje w ustawieniach.</summary>
+    [RelayCommand]
+    private void SetLanguage(string? lang)
+    {
+        if (lang is null || lang == Localization.Loc.Lang) return;
+        Localization.Loc.Set(lang);
+        _settings.Language = Localization.Loc.Lang;
+        Persist();
     }
 
     // --- Stan nawigacji ---
@@ -134,10 +171,10 @@ public partial class MainViewModel : ObservableObject
     private void RefreshEngineState()
     {
         EngineReady = File.Exists(_settings.BasaltExe);
-        EngineVersion = EngineReady ? _settings.EngineVersion : "brak";
+        EngineVersion = EngineReady ? _settings.EngineVersion : Localization.Loc.T("EngineMissing");
         StatusText = EngineReady
-            ? $"Silnik gotowy ({_settings.EngineVersion})."
-            : "Silnik nie został pobrany.";
+            ? Localization.Loc.F("EngineReady", _settings.EngineVersion)
+            : Localization.Loc.T("EngineNotDownloaded");
     }
 
     /// <summary>Zwraca true gdy silnik jest dostępny; w przeciwnym razie przechodzi do ustawień.</summary>
@@ -221,7 +258,7 @@ public partial class MainViewModel : ObservableObject
         var gpu = DetectGpuName();
         if (gpu is null)
         {
-            RecommendedEngineText = "Nie wykryto karty NVIDIA — wybierz źródło samodzielnie.";
+            RecommendedEngineText = Localization.Loc.T("NoNvidiaGpu");
             return;
         }
         var upper = gpu.ToUpperInvariant();
@@ -231,7 +268,7 @@ public partial class MainViewModel : ObservableObject
                 ? EngineSources[1]
                 : EngineSources[2];
         SelectedEngineSource ??= recommended;
-        RecommendedEngineText = $"Wykryto: {gpu} → zalecane źródło: {recommended.Label} (możesz wybrać inne).";
+        RecommendedEngineText = Localization.Loc.F("GpuDetected", gpu, recommended.Label);
     }
 
     /// <summary>Informacja o dostępnej aktualizacji silnika (null = brak / aktualna).</summary>
@@ -241,7 +278,7 @@ public partial class MainViewModel : ObservableObject
 
     public string UpdateNoticeText => AvailableEngineUpdate is null
         ? ""
-        : $"Nowa wersja silnika: {AvailableEngineUpdate.TagName} (zainstalowano: {_settings.EngineVersion}).";
+        : Localization.Loc.F("EngineUpdateAvailable", AvailableEngineUpdate.TagName, _settings.EngineVersion);
 
     partial void OnAvailableEngineUpdateChanged(ReleaseInfo? value)
     {
@@ -261,7 +298,7 @@ public partial class MainViewModel : ObservableObject
             AvailableEngineUpdate = latest;
             // automatycznie ustaw wersję do pobrania na najnowszą
             SelectedEngineRelease = EngineReleases.FirstOrDefault(r => r.TagName == latest.TagName) ?? latest;
-            StatusText = $"Dostępna aktualizacja silnika: {latest.TagName} (zainstalowano {_settings.EngineVersion}).";
+            StatusText = Localization.Loc.F("EngineUpdateStatus", latest.TagName, _settings.EngineVersion);
         }
         catch
         {
@@ -283,11 +320,11 @@ public partial class MainViewModel : ObservableObject
             if (SelectedEngineRelease is null || releases.All(r => r.TagName != SelectedEngineRelease.TagName))
                 SelectedEngineRelease = releases.FirstOrDefault();
             if (releases.Count == 0)
-                StatusText = $"Nie znaleziono wydań z archiwum Windows w {source.Label}.";
+                StatusText = Localization.Loc.F("NoReleasesFound", source.Label);
         }
         catch (Exception ex)
         {
-            StatusText = $"Błąd pobierania listy wydań: {ex.Message}";
+            StatusText = Localization.Loc.F("ReleasesListError", ex.Message);
         }
         finally
         {
@@ -309,12 +346,12 @@ public partial class MainViewModel : ObservableObject
             ReleaseInfo? release = SelectedEngineRelease;
             if (release is null)
             {
-                StatusText = $"Sprawdzanie najnowszej wersji ({source.Label})...";
+                StatusText = Localization.Loc.F("CheckingLatest", source.Label);
                 release = await _engineService.GetLatestWindowsReleaseAsync(source.Repo, ct);
             }
             if (release is null)
             {
-                StatusText = "Nie znaleziono archiwum Windows w najnowszym wydaniu.";
+                StatusText = Localization.Loc.T("NoWindowsArchive");
                 return;
             }
             var progress = new Progress<string>(msg =>
@@ -325,7 +362,7 @@ public partial class MainViewModel : ObservableObject
             });
             if (ServerRunning)
             {
-                StatusText = "Zatrzymaj serwer przed zmianą wersji silnika.";
+                StatusText = Localization.Loc.T("StopServerFirst");
                 return;
             }
             await _engineService.DownloadAndExtractAsync(release, _settings.EngineDir, progress, ct);
@@ -334,16 +371,16 @@ public partial class MainViewModel : ObservableObject
             Persist();
             RefreshEngineState();
             DownloadProgress = 100;
-            StatusText = $"Silnik {release.TagName} pobrany i rozpakowany.";
+            StatusText = Localization.Loc.F("EngineDownloaded", release.TagName);
         }
         catch (OperationCanceledException)
         {
-            StatusText = "Pobieranie silnika anulowane.";
+            StatusText = Localization.Loc.T("EngineDownloadCancelled");
             DownloadProgress = 0;
         }
         catch (Exception ex)
         {
-            StatusText = $"Błąd pobierania: {ex.Message}";
+            StatusText = Localization.Loc.F("DownloadError", ex.Message);
         }
         finally
         {
@@ -408,8 +445,8 @@ public partial class MainViewModel : ObservableObject
     {
         var dlg = new OpenFileDialog
         {
-            Title = "Wybierz plik modelu .basalt",
-            Filter = "Pakiety Basalt (*.basalt)|*.basalt|Wszystkie pliki (*.*)|*.*",
+            Title = Localization.Loc.T("SelectModelFile"),
+            Filter = Localization.Loc.T("ModelFileFilter"),
         };
         if (dlg.ShowDialog() != true) return;
         var path = dlg.FileName;
@@ -437,7 +474,7 @@ public partial class MainViewModel : ObservableObject
     {
         if (model is null) return;
         SelectedModel = model;
-        SettingsEditorTitle = $"Ustawienia: {model.Alias}";
+        SettingsEditorTitle = Localization.Loc.F("SettingsEditorTitle", model.Alias);
         ModelSettings = BasaltRunner.ViewModels.ModelSettings.Build(model);
         foreach (var row in ModelSettings) row.Load(BasaltRunner.ViewModels.ModelSettings.Get(model, row.Key));
         IsSettingsEditorOpen = true;
@@ -450,7 +487,7 @@ public partial class MainViewModel : ObservableObject
         foreach (var row in ModelSettings) BasaltRunner.ViewModels.ModelSettings.Apply(SelectedModel, row);
         Persist();
         IsSettingsEditorOpen = false;
-        StatusText = $"Zapisano ustawienia modelu {SelectedModel.Alias}.";
+        StatusText = Localization.Loc.F("ModelSettingsSaved", SelectedModel.Alias);
     }
 
     [RelayCommand]
@@ -466,7 +503,7 @@ public partial class MainViewModel : ObservableObject
         var resolved = ResolveModelPath(model);
         if (resolved is null)
         {
-            StatusText = $"Nie znaleziono pliku modelu {model.Alias ?? model.Path} — pobierz go ponownie lub dodaj przez „Dodaj model”.";
+            StatusText = Localization.Loc.F("ModelFileNotFound", model.Alias ?? model.Path);
             return;
         }
         if (!string.Equals(resolved, model.Path, StringComparison.OrdinalIgnoreCase))
@@ -487,7 +524,7 @@ public partial class MainViewModel : ObservableObject
         // tylko jeden model może być uruchomiony naraz — wyłącz poprzedni
         if (ServerRunning)
         {
-            StatusText = $"Wyłączanie poprzedniego modelu przed uruchomieniem {model.Alias}...";
+            StatusText = Localization.Loc.F("StoppingPreviousModel", model.Alias);
             StopServer();
             await Task.Delay(500); // daj procesowi czas na zwolnienie VRAM
         }
@@ -514,7 +551,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void ChangeModelsDir()
     {
-        var dlg = new OpenFolderDialog { Title = "Wybierz folder z modelami" };
+        var dlg = new OpenFolderDialog { Title = Localization.Loc.T("SelectModelsFolder") };
         if (dlg.ShowDialog() != true) return;
         _modelsDir = dlg.FolderName;
         // katalog modeli musi trafić do pozycji katalogu, żeby pobieranie szło do nowego folderu
@@ -577,17 +614,17 @@ public partial class MainViewModel : ObservableObject
         if (Busy || ServerRunning) return;
         if (!EnsureEngine())
         {
-            StatusText = "Brak silnika — przejdź do ustawień, aby go pobrać.";
+            StatusText = Localization.Loc.T("NoEngineGoSettings");
             return;
         }
         if (Models.Count == 0)
         {
-            StatusText = "Dodaj przynajmniej jeden model przed uruchomieniem.";
+            StatusText = Localization.Loc.T("AddModelFirst");
             return;
         }
         if (Port is < 1 or > 65535)
         {
-            StatusText = "Nieprawidłowy numer portu (1-65535).";
+            StatusText = Localization.Loc.T("InvalidPort");
             return;
         }
         Busy = true;
@@ -596,9 +633,9 @@ public partial class MainViewModel : ObservableObject
             WriteConfig();
             _server.Start(_settings.BasaltExe, _settings.EngineDir, _settings.ConfigPath, Port);
             ServerRunning = true;
-            HealthText = "Serwer startuje...";
-            StatusText = "Uruchamianie serwera...";
-            ModelLoadingText = $"Ładowanie modelu: {SelectedModel?.Alias ?? "model"}...";
+            HealthText = Localization.Loc.T("ServerStarting");
+            StatusText = Localization.Loc.T("StartingServer");
+            ModelLoadingText = Localization.Loc.F("LoadingModelNamed", SelectedModel?.Alias ?? Localization.Loc.T("ModelWord"));
             IsModelLoading = true;
             _cts?.Dispose();
             _cts = new CancellationTokenSource();
@@ -606,7 +643,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusText = $"Błąd uruchamiania: {ex.Message}";
+            StatusText = Localization.Loc.F("StartError", ex.Message);
             ServerRunning = false;
         }
         finally
@@ -618,21 +655,25 @@ public partial class MainViewModel : ObservableObject
     private async Task PollHealthAsync(CancellationToken ct)
     {
         int attempts = 0;
+        // czekaj aż serwer zgłosi zakończone ładowanie (loaded && !loading),
+        // bo sam serwer odpowiada już zanim model skończy się ładować
         while (!ct.IsCancellationRequested && ServerRunning && attempts < 300)
         {
             var health = await BasaltServerService.CheckHealthAsync(Port, ct);
             if (health is not null)
             {
-                HealthText = health.Loaded ? "Serwer działa — model załadowany" : "Serwer działa — ładowanie modelu...";
-                StatusText = "Serwer działa.";
-                if (health.Loaded)
+                if (health.Loaded && !health.Loading)
                 {
+                    HealthText = Localization.Loc.T("ServerLoaded");
+                    StatusText = Localization.Loc.T("ServerRunningOk");
                     // model załadowany — ukryj nakładkę i przejdź do monitora
                     IsModelLoading = false;
                     SelectedCatalogItem = null;
                     SelectedTab = 4;
+                    return;
                 }
-                return;
+                HealthText = Localization.Loc.T("ServerLoading");
+                StatusText = Localization.Loc.T("LoadingModel");
             }
             attempts++;
             try
@@ -646,7 +687,7 @@ public partial class MainViewModel : ObservableObject
         }
         IsModelLoading = false;
         if (!ct.IsCancellationRequested && ServerRunning)
-            HealthText = "Serwer nie odpowiada (timeout).";
+            HealthText = Localization.Loc.T("ServerTimeout");
     }
 
     /// <summary>Nakładka z konfiguracją VS Code do skopiowania.</summary>
@@ -700,11 +741,11 @@ public partial class MainViewModel : ObservableObject
         try
         {
             System.Windows.Clipboard.SetText(VscodeConfigJson);
-            StatusText = "Skopiowano konfigurację VS Code do schowka.";
+            StatusText = Localization.Loc.T("ConfigCopied");
         }
         catch (Exception ex)
         {
-            StatusText = $"Nie udało się skopiować: {ex.Message}";
+            StatusText = Localization.Loc.F("CopyFailed", ex.Message);
         }
     }
 
@@ -715,8 +756,20 @@ public partial class MainViewModel : ObservableObject
         _server.Stop();
         ServerRunning = false;
         IsModelLoading = false;
-        HealthText = "Serwer zatrzymany";
-        StatusText = "Serwer zatrzymany.";
+        HealthText = Localization.Loc.T("ServerStopped");
+        StatusText = Localization.Loc.T("ServerStoppedDot");
+    }
+
+    /// <summary>
+    /// Zamykanie aplikacji: zatrzymuje proces serwera Basalt (zabija całe drzewo procesów,
+    /// jeśli nie zakończy się w 5 s), anuluje pobieranie i zapisuje ustawienia.
+    /// </summary>
+    public void Shutdown()
+    {
+        try { _cts?.Cancel(); } catch { }
+        try { _downloadCts?.Cancel(); } catch { }
+        _server.Stop();
+        Persist();
     }
 }
 

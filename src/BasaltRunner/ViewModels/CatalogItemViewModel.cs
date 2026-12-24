@@ -30,14 +30,16 @@ public partial class CatalogFileViewModel(CatalogFile file, CatalogItemViewModel
             {
                 var local = new FileInfo(DestPath).Length;
                 IsDownloaded = File.Size <= 0 || local >= File.Size;
-                Status = IsDownloaded ? "Pobrano" : $"Niekompletny ({local / 1_073_741_824.0:0.0} GB)";
+                Status = IsDownloaded
+                    ? Localization.Loc.T("Downloaded")
+                    : Localization.Loc.F("Incomplete", local / 1_073_741_824.0);
                 Progress = File.Size > 0 ? local * 100.0 / File.Size : 0;
             }
             else if (System.IO.File.Exists(DestPath + ".part"))
             {
                 var part = new FileInfo(DestPath + ".part").Length;
                 IsDownloaded = false;
-                Status = "W trakcie (wznowienie ręczne)";
+                Status = Localization.Loc.T("InProgressResume");
                 Progress = File.Size > 0 ? part * 100.0 / File.Size : 0;
             }
             else
@@ -73,7 +75,7 @@ public partial class CatalogItemViewModel(CatalogItem item, ModelCatalogService 
     {
         if (Files.Count > 0 || IsLoadingFiles) return;
         IsLoadingFiles = true;
-        Status = "Pobieranie listy plików...";
+        Status = Localization.Loc.T("FetchingFileList");
         try
         {
             var files = await catalog.GetBasaltFilesAsync(Item.RepoId, ct);
@@ -83,11 +85,11 @@ public partial class CatalogItemViewModel(CatalogItem item, ModelCatalogService 
                 vm.RefreshLocalState();
                 Files.Add(vm);
             }
-            Status = files.Count == 0 ? "Brak plików .basalt w repozytorium." : "";
+            Status = files.Count == 0 ? Localization.Loc.T("NoBasaltFiles") : "";
         }
         catch (Exception ex)
         {
-            Status = $"Błąd: {ex.Message}";
+            Status = Localization.Loc.F("ErrorPrefix", ex.Message);
         }
         finally
         {
@@ -100,13 +102,19 @@ public partial class CatalogItemViewModel(CatalogItem item, ModelCatalogService 
         foreach (var f in Files) f.RefreshLocalState();
     }
 
+    /// <summary>Język się zmienił — odśwież komunikaty zależne od lokalizacji.</summary>
+    public void RaiseLocalizedProperties()
+    {
+        RefreshAllStates();
+    }
+
     private CancellationTokenSource? _downloadCts;
 
     public async Task DownloadAsync(CatalogFileViewModel file, CancellationToken ct = default)
     {
         if (file.IsDownloading) return;
         file.IsDownloading = true;
-        file.Status = "Łączenie...";
+        file.Status = Localization.Loc.T("Connecting");
         file.Progress = 0;
         _downloadCts?.Dispose();
         _downloadCts = new CancellationTokenSource();
@@ -119,17 +127,17 @@ public partial class CatalogItemViewModel(CatalogItem item, ModelCatalogService 
                 if (t.speed.Length > 0) file.Status = $"{t.pct:0}% — {t.speed}";
             });
             await catalog.DownloadFileAsync(Item.RepoId, file.File, file.DestPath, progress, linked.Token);
-            file.Status = "Pobrano";
+            file.Status = Localization.Loc.T("Downloaded");
             file.Progress = 100;
             file.IsDownloaded = true;
         }
         catch (OperationCanceledException)
         {
-            file.Status = "Anulowano (plik .part zachowany — pobranie można wznowić).";
+            file.Status = Localization.Loc.T("DownloadCancelled");
         }
         catch (Exception ex)
         {
-            file.Status = $"Błąd: {ex.Message}";
+            file.Status = Localization.Loc.F("ErrorPrefix", ex.Message);
         }
         finally
         {

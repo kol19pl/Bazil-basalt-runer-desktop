@@ -1,0 +1,243 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+
+  <!-- Window / navigation -->
+  <data name="AppTitle" xml:space="preserve"><value>Bazil-basalt-runer</value></data>
+  <data name="EngineVersionFormat" xml:space="preserve"><value>Engine: {0}</value></data>
+  <data name="NavMonitor" xml:space="preserve"><value>Server monitor</value></data>
+  <data name="NavModels" xml:space="preserve"><value>Downloaded models</value></data>
+  <data name="NavCatalog" xml:space="preserve"><value>Model catalog</value></data>
+  <data name="NavSettings" xml:space="preserve"><value>Settings</value></data>
+  <data name="BtnStart" xml:space="preserve"><value>Start</value></data>
+  <data name="BtnStop" xml:space="preserve"><value>Stop</value></data>
+  <data name="BtnVSCodeConfig" xml:space="preserve"><value>VS Code configuration</value></data>
+  <data name="VSCodeConfigTooltip" xml:space="preserve"><value>Shows the model configuration to paste into VS Code</value></data>
+  <data name="BtnBack" xml:space="preserve"><value>← Back</value></data>
+  <data name="OpenInHF" xml:space="preserve"><value>Open in Hugging Face</value></data>
+  <data name="BasaltFilesToDownload" xml:space="preserve"><value>.basalt files to download</value></data>
+  <data name="BtnDownload" xml:space="preserve"><value>Download</value></data>
+  <data name="BtnDownloaded" xml:space="preserve"><value>Downloaded ✓</value></data>
+  <data name="BtnDownloading" xml:space="preserve"><value>Downloading...</value></data>
+  <data name="BtnCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="DownloadedMark" xml:space="preserve"><value>  •  downloaded</value></data>
+  <data name="CatalogHint" xml:space="preserve"><value>Click a model to see its description and downloadable files.</value></data>
+  <data name="BtnRun" xml:space="preserve"><value>Run</value></data>
+  <data name="BtnRemove" xml:space="preserve"><value>Remove</value></data>
+  <data name="ModelSettingsTooltip" xml:space="preserve"><value>Model settings</value></data>
+  <data name="KvFormat" xml:space="preserve"><value>KV: {0}</value></data>
+  <data name="BtnAddModel" xml:space="preserve"><value>Add model from disk (.basalt)</value></data>
+
+  <!-- Settings -->
+  <data name="SettingsTitle" xml:space="preserve"><value>Settings</value></data>
+  <data name="EngineSection" xml:space="preserve"><value>Basalt engine</value></data>
+  <data name="EngineVersionFormat2" xml:space="preserve"><value>Version: {0}</value></data>
+  <data name="EngineSourceLabel" xml:space="preserve"><value>Engine source:</value></data>
+  <data name="BtnRefreshList" xml:space="preserve"><value>Refresh list</value></data>
+  <data name="BtnDownloadUpdate" xml:space="preserve"><value>Download update</value></data>
+  <data name="VersionToDownload" xml:space="preserve"><value>Version to download:</value></data>
+  <data name="BtnDownloadEngine" xml:space="preserve"><value>Download / update engine</value></data>
+  <data name="EngineSourceHint" xml:space="preserve"><value>Source: Ampere (RTX 30xx), Ada (RTX 40xx) or general. Pick a specific version from the list (e.g. an older one), or leave empty to download the latest.</value></data>
+  <data name="ModelsDirSection" xml:space="preserve"><value>Models folder</value></data>
+  <data name="BtnChangeLocation" xml:space="preserve"><value>Change location...</value></data>
+  <data name="PortSection" xml:space="preserve"><value>Server port</value></data>
+  <data name="PortHint" xml:space="preserve"><value>Changing the port requires a server restart.</value></data>
+  <data name="LogsSection" xml:space="preserve"><value>Server logs</value></data>
+  <data name="LanguageSection" xml:space="preserve"><value>Language</value></data>
+  <data name="LanguageHint" xml:space="preserve"><value>Application interface language.</value></data>
+  <data name="LangPL" xml:space="preserve"><value>Polski</value></data>
+  <data name="LangEN" xml:space="preserve"><value>English</value></data>
+
+  <!-- Overlays -->
+  <data name="BtnSave" xml:space="preserve"><value>Save</value></data>
+  <data name="BtnClose" xml:space="preserve"><value>Close</value></data>
+  <data name="BtnCopy" xml:space="preserve"><value>Copy</value></data>
+  <data name="VSCodeConfigTitle" xml:space="preserve"><value>VS Code configuration</value></data>
+  <data name="VSCodeConfigHint" xml:space="preserve"><value>Paste this into the endpoint configuration in VS Code (customendpoint / chat-completions).</value></data>
+  <data name="ModelLoadingTitle" xml:space="preserve"><value>Loading model</value></data>
+  <data name="ModelLoadingHint" xml:space="preserve"><value>The monitor opens automatically once the model is loaded.</value></data>
+
+  <!-- MainViewModel -->
+  <data name="EngineMissing" xml:space="preserve"><value>missing</value></data>
+  <data name="EngineReady" xml:space="preserve"><value>Engine ready ({0}).</value></data>
+  <data name="EngineNotDownloaded" xml:space="preserve"><value>Engine has not been downloaded.</value></data>
+  <data name="ServerStopped" xml:space="preserve"><value>Server stopped</value></data>
+  <data name="ServerStoppedDot" xml:space="preserve"><value>Server stopped.</value></data>
+  <data name="ServerStarting" xml:space="preserve"><value>Server is starting...</value></data>
+  <data name="StartingServer" xml:space="preserve"><value>Starting server...</value></data>
+  <data name="ServerRunningOk" xml:space="preserve"><value>Server is running.</value></data>
+  <data name="ServerLoaded" xml:space="preserve"><value>Server running — model loaded</value></data>
+  <data name="ServerLoading" xml:space="preserve"><value>Server running — loading model...</value></data>
+  <data name="LoadingModel" xml:space="preserve"><value>Loading model...</value></data>
+  <data name="LoadingModelNamed" xml:space="preserve"><value>Loading model: {0}...</value></data>
+  <data name="ModelWord" xml:space="preserve"><value>model</value></data>
+  <data name="ServerTimeout" xml:space="preserve"><value>Server not responding (timeout).</value></data>
+  <data name="ModelsDirText" xml:space="preserve"><value>Models folder: {0}</value></data>
+  <data name="NoNvidiaGpu" xml:space="preserve"><value>No NVIDIA card detected — choose a source manually.</value></data>
+  <data name="GpuDetected" xml:space="preserve"><value>Detected: {0} → recommended source: {1} (you can pick another).</value></data>
+  <data name="EngineUpdateAvailable" xml:space="preserve"><value>New engine version: {0} (installed: {1}).</value></data>
+  <data name="EngineUpdateStatus" xml:space="preserve"><value>Engine update available: {0} (installed {1}).</value></data>
+  <data name="NoReleasesFound" xml:space="preserve"><value>No Windows archive releases found in {0}.</value></data>
+  <data name="ReleasesListError" xml:space="preserve"><value>Error fetching release list: {0}</value></data>
+  <data name="CheckingLatest" xml:space="preserve"><value>Checking latest version ({0})...</value></data>
+  <data name="NoWindowsArchive" xml:space="preserve"><value>No Windows archive found in the latest release.</value></data>
+  <data name="StopServerFirst" xml:space="preserve"><value>Stop the server before changing the engine version.</value></data>
+  <data name="EngineDownloaded" xml:space="preserve"><value>Engine {0} downloaded and extracted.</value></data>
+  <data name="EngineDownloadCancelled" xml:space="preserve"><value>Engine download cancelled.</value></data>
+  <data name="DownloadError" xml:space="preserve"><value>Download error: {0}</value></data>
+  <data name="SelectModelFile" xml:space="preserve"><value>Select a .basalt model file</value></data>
+  <data name="ModelFileFilter" xml:space="preserve"><value>Basalt packages (*.basalt)|*.basalt|All files (*.*)|*.*</value></data>
+  <data name="SettingsEditorTitle" xml:space="preserve"><value>Settings: {0}</value></data>
+  <data name="ModelSettingsSaved" xml:space="preserve"><value>Saved settings for model {0}.</value></data>
+  <data name="ModelFileNotFound" xml:space="preserve"><value>Model file {0} not found — download it again or add it via "Add model".</value></data>
+  <data name="StoppingPreviousModel" xml:space="preserve"><value>Stopping the previous model before starting {0}...</value></data>
+  <data name="SelectModelsFolder" xml:space="preserve"><value>Select the models folder</value></data>
+  <data name="NoEngineGoSettings" xml:space="preserve"><value>No engine — go to settings to download it.</value></data>
+  <data name="AddModelFirst" xml:space="preserve"><value>Add at least one model before starting.</value></data>
+  <data name="InvalidPort" xml:space="preserve"><value>Invalid port number (1-65535).</value></data>
+  <data name="StartError" xml:space="preserve"><value>Start error: {0}</value></data>
+  <data name="ConfigCopied" xml:space="preserve"><value>VS Code configuration copied to clipboard.</value></data>
+  <data name="CopyFailed" xml:space="preserve"><value>Copy failed: {0}</value></data>
+
+  <!-- MainWindow -->
+  <data name="EngineMissingTitle" xml:space="preserve"><value>Bazil-basalt-runer — missing engine</value></data>
+  <data name="EngineMissingMsg" xml:space="preserve"><value>The Basalt engine has not been downloaded yet.\n\nDo you want to go to settings to download it?</value></data>
+  <data name="MonitorInitFailed" xml:space="preserve"><value>Failed to initialize the monitor browser: {0}</value></data>
+
+  <!-- CatalogItemViewModel -->
+  <data name="Downloaded" xml:space="preserve"><value>Downloaded</value></data>
+  <data name="Incomplete" xml:space="preserve"><value>Incomplete ({0} GB)</value></data>
+  <data name="InProgressResume" xml:space="preserve"><value>In progress (manual resume)</value></data>
+  <data name="FetchingFileList" xml:space="preserve"><value>Fetching file list...</value></data>
+  <data name="NoBasaltFiles" xml:space="preserve"><value>No .basalt files in the repository.</value></data>
+  <data name="ErrorPrefix" xml:space="preserve"><value>Error: {0}</value></data>
+  <data name="Connecting" xml:space="preserve"><value>Connecting...</value></data>
+  <data name="DownloadCancelled" xml:space="preserve"><value>Cancelled (.part file kept — download can be resumed).</value></data>
+  <data name="SpeedRemaining" xml:space="preserve"><value>{0} MB/s — ~{1} remaining</value></data>
+
+  <!-- EngineService -->
+  <data name="SrcAmpereLabel" xml:space="preserve"><value>Basalt Ampere (RTX 30xx)</value></data>
+  <data name="SrcAmpereDesc" xml:space="preserve"><value>Variant optimized for NVIDIA Ampere cards (RTX 30-series, sm_86).</value></data>
+  <data name="SrcAdaLabel" xml:space="preserve"><value>Basalt Ada (RTX 40xx)</value></data>
+  <data name="SrcAdaDesc" xml:space="preserve"><value>Variant for NVIDIA Ada Lovelace cards (RTX 40-series, sm_89).</value></data>
+  <data name="SrcGeneralLabel" xml:space="preserve"><value>Basalt (general)</value></data>
+  <data name="SrcGeneralDesc" xml:space="preserve"><value>General Basalt engine release — for other cards / no detection.</value></data>
+  <data name="DownloadingEngine" xml:space="preserve"><value>Downloading engine: {0}% ({1} MB)</value></data>
+  <data name="ExtractingArchive" xml:space="preserve"><value>Extracting archive...</value></data>
+  <data name="ArchiveInvalid" xml:space="preserve"><value>Archive does not contain bin/basalt.exe — try downloading the engine again.</value></data>
+
+  <!-- BasaltServerService -->
+  <data name="ServerAlreadyRunning" xml:space="preserve"><value>Server is already running.</value></data>
+  <data name="BasaltExeMissing" xml:space="preserve"><value>basalt.exe not found. Download the engine first.</value></data>
+  <data name="ProcessStartFailed" xml:space="preserve"><value>Failed to start the process.</value></data>
+  <data name="ProcessExited" xml:space="preserve"><value>Process exited with code {0}.</value></data>
+
+  <!-- ModelEntry -->
+  <data name="ContextDefault" xml:space="preserve"><value>default</value></data>
+  <data name="ContextInfo" xml:space="preserve"><value>Context: {0}{1}</value></data>
+  <data name="ContextMax" xml:space="preserve"><value> / max {0:N0}</value></data>
+
+  <!-- ModelSettings -->
+  <data name="GroupBasic" xml:space="preserve"><value>Basic</value></data>
+  <data name="GroupGpu" xml:space="preserve"><value>GPU</value></data>
+  <data name="GroupKv" xml:space="preserve"><value>KV cache</value></data>
+  <data name="GroupVision" xml:space="preserve"><value>Vision</value></data>
+  <data name="GroupBehavior" xml:space="preserve"><value>Behavior</value></data>
+  <data name="GroupSampling" xml:space="preserve"><value>Sampling</value></data>
+  <data name="GroupInfo" xml:space="preserve"><value>Information</value></data>
+
+  <data name="SetAliasLabel" xml:space="preserve"><value>Alias (API name)</value></data>
+  <data name="SetAliasDesc" xml:space="preserve"><value>The name under which the model is recognized in API requests.</value></data>
+  <data name="SetPathLabel" xml:space="preserve"><value>Model file</value></data>
+  <data name="SetPathDesc" xml:space="preserve"><value>Path to the .basalt file (change by adding a new model).</value></data>
+  <data name="SetMaxContextLabel" xml:space="preserve"><value>Max context (tokens)</value></data>
+  <data name="SetMaxContextDesc" xml:space="preserve"><value>Context limit. Maximum depends on the model (e.g. 262144 or 1048576).</value></data>
+  <data name="SetMaxRunningLabel" xml:space="preserve"><value>Max parallel requests</value></data>
+  <data name="SetMaxRunningDesc" xml:space="preserve"><value>How many requests the model handles simultaneously.</value></data>
+
+  <data name="SetGpuLabel" xml:space="preserve"><value>GPU</value></data>
+  <data name="SetGpuDesc" xml:space="preserve"><value>A card or all cards (all) for multi-GPU.</value></data>
+  <data name="OptCard0" xml:space="preserve"><value>Card 0</value></data>
+  <data name="OptCard1" xml:space="preserve"><value>Card 1</value></data>
+  <data name="OptCard2" xml:space="preserve"><value>Card 2</value></data>
+  <data name="OptCard3" xml:space="preserve"><value>Card 3</value></data>
+  <data name="OptAllCards" xml:space="preserve"><value>All cards</value></data>
+  <data name="SetGpuModeLabel" xml:space="preserve"><value>Multi-GPU mode</value></data>
+  <data name="SetGpuModeDesc" xml:space="preserve"><value>peer/split/tensor — only with multiple cards.</value></data>
+  <data name="OptGpuDefault" xml:space="preserve"><value>Default (single card)</value></data>
+  <data name="OptGpuPeer" xml:space="preserve"><value>peer — experts across parallel cards</value></data>
+  <data name="OptGpuSplit" xml:space="preserve"><value>split — layer splitting</value></data>
+  <data name="OptGpuTensor" xml:space="preserve"><value>tensor — tensor splitting</value></data>
+  <data name="SetMinFreeVramLabel" xml:space="preserve"><value>Min free VRAM (MiB)</value></data>
+  <data name="SetMinFreeVramDesc" xml:space="preserve"><value>How much VRAM to leave for the system.</value></data>
+
+  <data name="SetKvLabel" xml:space="preserve"><value>KV quantization</value></data>
+  <data name="SetKvDesc" xml:space="preserve"><value>int8/fp16 are universal; fp8/k8v4/zha depend on the model.</value></data>
+  <data name="OptKvInt8" xml:space="preserve"><value>int8 (recommended)</value></data>
+  <data name="OptKvFp16" xml:space="preserve"><value>fp16 (highest quality)</value></data>
+  <data name="OptKvK8v4" xml:space="preserve"><value>k8v4 (long context)</value></data>
+  <data name="OptKvZha" xml:space="preserve"><value>zha (experimental)</value></data>
+  <data name="SetKvPoolLabel" xml:space="preserve"><value>KV pool</value></data>
+  <data name="SetKvPoolDesc" xml:space="preserve"><value>KV pool size (advanced). Empty = managed by the engine.</value></data>
+
+  <data name="SetVisionLabel" xml:space="preserve"><value>Image support</value></data>
+  <data name="SetVisionDesc" xml:space="preserve"><value>dynamic = per model capability; off disables vision; cpu = decoding on CPU.</value></data>
+  <data name="OptVisionDefault" xml:space="preserve"><value>Default (per model)</value></data>
+  <data name="OptVisionOn" xml:space="preserve"><value>enabled</value></data>
+  <data name="OptVisionOff" xml:space="preserve"><value>disabled</value></data>
+  <data name="OptVisionCpu" xml:space="preserve"><value>cpu — frame decoding on CPU</value></data>
+  <data name="SetVideoMaxTokensLabel" xml:space="preserve"><value>Max video tokens</value></data>
+  <data name="SetVideoMaxTokensDesc" xml:space="preserve"><value>Token limit for video (requires FFmpeg). Untouched slider = engine value.</value></data>
+
+  <data name="SetIdleSleepLabel" xml:space="preserve"><value>Sleep after idle (s)</value></data>
+  <data name="SetIdleSleepDesc" xml:space="preserve"><value>0 = never sleep.</value></data>
+  <data name="SetIdleUnloadLabel" xml:space="preserve"><value>Unload after idle (s)</value></data>
+  <data name="SetIdleUnloadDesc" xml:space="preserve"><value>0 = never unload. Untouched slider = engine value.</value></data>
+  <data name="SetReasoningLabel" xml:space="preserve"><value>Reasoning level</value></data>
+  <data name="SetReasoningDesc" xml:space="preserve"><value>Default model thinking level (if the template supports it).</value></data>
+  <data name="OptReasoningDefault" xml:space="preserve"><value>Default (from template)</value></data>
+  <data name="OptReasoningNone" xml:space="preserve"><value>none — no thinking</value></data>
+  <data name="SetGrammarLabel" xml:space="preserve"><value>Grammar</value></data>
+  <data name="SetGrammarDesc" xml:space="preserve"><value>Enforced BNF grammar (advanced). Empty = disabled.</value></data>
+
+  <data name="SetTemperatureDesc" xml:space="preserve"><value>0 = greedy (deterministic). Empty = engine value.</value></data>
+  <data name="SetTopPDesc" xml:space="preserve"><value>1 = disabled. Empty = engine value.</value></data>
+  <data name="SetTopKDesc" xml:space="preserve"><value>0 or -1 = disabled. Empty = engine value.</value></data>
+  <data name="SetMinPDesc" xml:space="preserve"><value>Reject tokens below min_p × p_max. Empty = engine value.</value></data>
+  <data name="SetRepPenaltyLabel" xml:space="preserve"><value>Repetition penalty</value></data>
+  <data name="SetRepPenaltyDesc" xml:space="preserve"><value>1 = disabled. Empty = engine value.</value></data>
+  <data name="SetPenaltyLastNLabel" xml:space="preserve"><value>Penalty window (tokens)</value></data>
+  <data name="SetPenaltyLastNDesc" xml:space="preserve"><value>Window for repetition penalties. Empty = 64 (engine value).</value></data>
+
+  <data name="SetFitMaxTokensLabel" xml:space="preserve"><value>Token fitting</value></data>
+  <data name="SetFitMaxTokensDesc" xml:space="preserve"><value>Set automatically by the engine.</value></data>
+  <data name="SetKvPoolNoteLabel" xml:space="preserve"><value>KV pool (engine)</value></data>
+  <data name="SetKvPoolNoteDesc" xml:space="preserve"><value>Managed by the engine based on available memory.</value></data>
+
+  <!-- ModelCatalogService -->
+  <data name="CatQwen4Desc" xml:space="preserve"><value>Flagship MoE model — 35B parameters, ~3B active.</value></data>
+  <data name="CatQwen4Details" xml:space="preserve"><value>Mixture-of-experts with 35B total parameters, of which only ~3B are active per token — very fast decode even on 8–16 GB VRAM cards (remaining experts in RAM). Context up to 1M tokens, image and video support, DFlash 2 / MTP drafter enabled by default. NVFP4 packages (optimal for Ada/Ampere) and lower-VRAM/RAM STQ-Trellis v8 available.</value></data>
+  <data name="CatQwen38FlashDesc" xml:space="preserve"><value>Fast Qwen3.8 family model with long context.</value></data>
+  <data name="CatQwen38FlashDetails" xml:space="preserve"><value>262K token context (longer with YaRN), image and video support (GPU frame decoding via NVDEC), MTP drafter. Good choice for multimodal apps and long conversations.</value></data>
+  <data name="CatQwen3827BDesc" xml:space="preserve"><value>Dense 27B model — higher quality, smaller context.</value></data>
+  <data name="CatQwen3827BDetails" xml:space="preserve"><value>262K token context, images and video (CPU frame decoding), DFlash 2 drafter. Dense model — requires more VRAM/RAM than MoE variants but delivers consistently high quality.</value></data>
+  <data name="CatQwen36Desc" xml:space="preserve"><value>Qwen4 predecessor — MoE 35B (A3B).</value></data>
+  <data name="CatQwen36Details" xml:space="preserve"><value>Mixture-of-experts 35B / ~3B active, 262K context, images, MTP drafter. Lighter than Qwen4 on VRAM requirements with a similar use profile.</value></data>
+  <data name="CatDeepSeekDesc" xml:space="preserve"><value>Model with a huge 1M token context.</value></data>
+  <data name="CatDeepSeekDetails" xml:space="preserve"><value>1M token context, image support, DSpark drafter. NVFP4 and STQ-Trellis v8 packages supported (single GPU, split and peer multi-GPU) for lower VRAM/RAM usage.</value></data>
+  <data name="CatHy4Desc" xml:space="preserve"><value>Hybrid model from Taylora (Tencent).</value></data>
+  <data name="CatHy4Details" xml:space="preserve"><value>1M token context, images, DFly2 drafter. Community hybrid packages available.</value></data>
+  <data name="CatInklingDesc" xml:space="preserve"><value>Compact model from Thinking Machines Lab.</value></data>
+  <data name="CatInklingDetails" xml:space="preserve"><value>1M token context, images, DSpark drafter. Compact alternative for general tasks.</value></data>
+  <data name="CatGemmaDesc" xml:space="preserve"><value>Google Gemma family (26B A4B and 31B variants).</value></data>
+  <data name="CatGemmaDetails" xml:space="preserve"><value>262K token context, images, assistant drafter. Available in several sizes.</value></data>
+  <data name="CatMistralDesc" xml:space="preserve"><value>Smallest model — Mistral 5 Nano.</value></data>
+  <data name="CatMistralDetails" xml:space="preserve"><value>1M token context, images, MTP drafter. Very lightweight — good for weaker cards; supports tensor parallelism on two cards.</value></data>
+  <data name="CatMuseDesc" xml:space="preserve"><value>Multimodal model with video.</value></data>
+  <data name="CatMuseDetails" xml:space="preserve"><value>1M token context, images and video, DFlash 2 drafter. 8-bit MXFP8 packages available.</value></data>
+  <data name="CatErnieDesc" xml:space="preserve"><value>Model from Baidu (ERNIE).</value></data>
+  <data name="CatErnieDetails" xml:space="preserve"><value>1M token context, DSpark drafter. No image support.</value></data>
+</root>
