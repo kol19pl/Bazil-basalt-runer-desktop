@@ -46,6 +46,10 @@
   <data name="PortSection" xml:space="preserve"><value>Server port</value></data>
   <data name="PortHint" xml:space="preserve"><value>Changing the port requires a server restart.</value></data>
   <data name="LogsSection" xml:space="preserve"><value>Server logs</value></data>
+<data name="LogPanelTitle" xml:space="preserve"><value>Server logs</value></data>
+<data name="BtnShowLogs" xml:space="preserve"><value>Show logs</value></data>
+<data name="CloseLogConfirmTitle" xml:space="preserve"><value>Close the log panel?</value></data>
+<data name="CloseLogConfirmMsg" xml:space="preserve"><value>Are you sure you want to close the log panel? Server errors will not be visible until you reopen the logs.</value></data>
   <data name="LanguageSection" xml:space="preserve"><value>Language</value></data>
   <data name="LanguageHint" xml:space="preserve"><value>Application interface language.</value></data>
   <data name="LangPL" xml:space="preserve"><value>Polski</value></data>
@@ -75,6 +79,10 @@
   <data name="LoadingModelNamed" xml:space="preserve"><value>Loading model: {0}...</value></data>
   <data name="ModelWord" xml:space="preserve"><value>model</value></data>
   <data name="ServerTimeout" xml:space="preserve"><value>Server not responding (timeout).</value></data>
+<data name="ServerCrashed" xml:space="preserve"><value>Server stopped unexpectedly — check the logs.</value></data>
+<data name="LoadingModelData" xml:space="preserve"><value>Data to load: {0}</value></data>
+<data name="LoadingModelGpu" xml:space="preserve"><value>Target memory: GPU card {0}</value></data>
+<data name="LoadingModelAuto" xml:space="preserve"><value>Target memory: automatic (detected GPU cards)</value></data>
   <data name="ModelsDirText" xml:space="preserve"><value>Models folder: {0}</value></data>
   <data name="NoNvidiaGpu" xml:space="preserve"><value>No NVIDIA card detected — choose a source manually.</value></data>
   <data name="GpuDetected" xml:space="preserve"><value>Detected: {0} → recommended source: {1} (you can pick another).</value></data>
@@ -249,4 +257,10 @@
   <data name="AppUpdateAvailable" xml:space="preserve"><value>New application version: {0} (installed: {1}).</value></data>
   <data name="DownloadingAppUpdate" xml:space="preserve"><value>Downloading application update: {0}% ({1} MB)</value></data>
   <data name="AppUpdateReady" xml:space="preserve"><value>Starting the update installer...</value></data>
+  <data name="AppUpdateCheckFailed" xml:space="preserve"><value>Failed to check for application updates: {0}</value></data>
+  <data name="EngineUpdateCheckFailed" xml:space="preserve"><value>Failed to check for engine updates: {0}</value></data>
+  <data name="EngineSyncRequired" xml:space="preserve"><value>The engine was updated or a different source was installed — "uv sync" will run before starting the server to install the required packages.</value></data>
+  <data name="EngineSyncRunning" xml:space="preserve"><value>Running "uv sync" in the engine directory (installing dependencies)...</value></data>
+  <data name="EngineSyncFailed" xml:space="preserve"><value>"uv sync" failed (exit code {0}). Run "uv sync" manually in: {1}</value></data>
+  <data name="UvNotFound" xml:space="preserve"><value>"uv" was not found in PATH. Install uv (e.g. "winget install astral-sh.uv") and run "uv sync" in the engine directory.</value></data>
 </root>

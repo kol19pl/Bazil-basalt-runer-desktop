@@ -39,6 +39,10 @@
                             HorizontalAlignment="Stretch"
                             ToolTip="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=VSCodeConfigTooltip}"
                             Command="{Binding OpenVSCodeConfigCommand}"/>
+                    <Button Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnShowLogs}" Padding="10,6" Margin="0,0,0,8"
+                            HorizontalAlignment="Stretch"
+                            Command="{Binding OpenLogPanelCommand}"
+                            Visibility="{Binding IsLogPanelOpen, Converter={x:Static local:BoolInverter.Instance}}"/>
                 </StackPanel>
 
                 <!-- Nawigacja: zakładka Monitor jako pierwsza pozycja -->
@@ -71,8 +75,13 @@
             </DockPanel>
         </Border>
 
-        <!-- Prawa część: treść lub monitor -->
+        <!-- Prawa część: treść lub monitor + panel logów na dole -->
         <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <Grid Grid.Row="0">
             <!-- Szczegóły wybranego modelu -->
             <ScrollViewer Margin="16">
                 <ScrollViewer.Visibility>
@@ -366,6 +375,23 @@
                 </Border>
                 <wv2:WebView2 x:Name="MonitorView" Grid.Row="1" Source="{Binding MonitorUrl}"/>
             </Grid>
+            </Grid>
+
+            <!-- Panel logów na dole okna -->
+            <Border Grid.Row="1" Background="{StaticResource BgPanel}"
+                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0"
+                    Visibility="{Binding IsLogPanelOpen, Converter={x:Static local:BoolToVisibility.Instance}}">
+                <DockPanel Margin="12,8,12,10">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                        <Button DockPanel.Dock="Right" Content="✕" Padding="8,3" Margin="8,0,0,0"
+                                ToolTip="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnClose}"
+                                Command="{Binding CloseLogPanelCommand}"/>
+                        <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=LogPanelTitle}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <TextBox Text="{Binding LogText, Mode=OneWay}" IsReadOnly="True" Height="140"
+                             VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="11"/>
+                </DockPanel>
+            </Border>
         </Grid>
 
         <!-- Nakładka: edytor ustawień modelu -->

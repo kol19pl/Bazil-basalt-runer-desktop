@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Text.Json;
@@ -7,6 +8,7 @@ using BasaltRunner.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
+using System.Windows;
 
 namespace BasaltRunner.ViewModels;
 
@@ -24,6 +26,8 @@ public partial class MainViewModel : ObservableObject
     private CancellationTokenSource? _cts;
     private CancellationTokenSource? _downloadCts;
     private string _modelsDir;
+    /// <summary>True gdy proces serwera jest zatrzymywany celowo (wtedy nie otwieramy logów z błędem).</summary>
+    private bool _stoppingIntentionally;
 
     public ObservableCollection<ModelEntry> Models { get; } = new();
     public ObservableCollection<CatalogItemViewModel> Catalog { get; } = [];
@@ -72,8 +76,17 @@ public partial class MainViewModel : ObservableObject
         _server.LogReceived += line => AppendLog(line);
         _server.Stopped += () =>
         {
+            // zatrzymanie nieplanowane (proces padł) — pokaż logi, żeby użytkownik zobaczył błąd
+            if (ServerRunning && !_stoppingIntentionally)
+            {
+                IsLogPanelOpen = true;
+                HealthText = Localization.Loc.T("ServerCrashed");
+            }
+            else
+            {
+                HealthText = Localization.Loc.T("ServerStopped");
+            }
             ServerRunning = false;
-            HealthText = Localization.Loc.T("ServerStopped");
         };
         RefreshEngineState();
     }
@@ -170,6 +183,29 @@ public partial class MainViewModel : ObservableObject
         if (lines.Length > MaxLogLines)
             LogText = string.Join('\n', lines[^MaxLogLines..]);
     }
+
+    // --- Panel logów na dole okna ---
+
+    /// <summary>Panel logów pod paskiem — domyślnie otwarty.</summary>
+    [ObservableProperty] private bool _isLogPanelOpen = true;
+
+    /// <summary>
+    /// Zamyka panel logów po potwierdzeniu. Native MessageBox (nie nakładka WPF),
+    /// żeby okienko było zawsze nad widokiem monitora (WebView2 renderuje się na wierzchu).
+    /// </summary>
+    [RelayCommand]
+    private void CloseLogPanel()
+    {
+        var result = MessageBox.Show(
+            Localization.Loc.T("CloseLogConfirmMsg"),
+            Localization.Loc.T("CloseLogConfirmTitle"),
+            MessageBoxButton.OKCancel,
+            MessageBoxImage.Question);
+        if (result == MessageBoxResult.OK) IsLogPanelOpen = false;
+    }
+
+    [RelayCommand]
+    private void OpenLogPanel() => IsLogPanelOpen = true;
 
     private void RefreshEngineState()
     {
@@ -303,9 +339,10 @@ public partial class MainViewModel : ObservableObject
             SelectedEngineRelease = EngineReleases.FirstOrDefault(r => r.TagName == latest.TagName) ?? latest;
             StatusText = Localization.Loc.F("EngineUpdateStatus", latest.TagName, _settings.EngineVersion);
         }
-        catch
+        catch (Exception ex)
         {
-            // brak sieci / API — pomijamy cicho, aktualizacja nie jest krytyczna
+            // brak sieci / API — aktualizacja nie jest krytyczna, ale błąd warto pokazać
+            StatusText = Localization.Loc.F("EngineUpdateCheckFailed", ex.Message);
         }
     }
 
@@ -342,9 +379,10 @@ public partial class MainViewModel : ObservableObject
             if (string.IsNullOrEmpty(current) || CompareVersions(latest.TagName, current) <= 0) return;
             AvailableAppUpdate = latest;
         }
-        catch
+        catch (Exception ex)
         {
-            // brak sieci / API — pomijamy cicho, aktualizacja nie jest krytyczna
+            // brak sieci / API — aktualizacja nie jest krytyczna, ale błąd warto pokazać
+            StatusText = Localization.Loc.F("AppUpdateCheckFailed", ex.Message);
         }
         finally
         {
@@ -352,11 +390,14 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    /// <summary>Porównuje wersje "1.2.3" (prefiks "v" jest ignorowany); &gt;0 gdy a nowsze niż b.</summary>
+    /// <summary>
+    /// Porównuje wersje "1.2.3" (prefiks "v" ignorowany, część buildu po "+hash" odrzucana,
+    /// nienumeryczne fragmenty traktowane jak 0); &gt;0 gdy a nowsze niż b.
+    /// </summary>
     private static int CompareVersions(string a, string b)
     {
-        var pa = a.TrimStart('v').Split('.');
-        var pb = b.TrimStart('v').Split('.');
+        var pa = SplitVersion(a);
+        var pb = SplitVersion(b);
         for (int i = 0; i < Math.Max(pa.Length, pb.Length); i++)
         {
             int.TryParse(i < pa.Length ? pa[i] : "0", out var na);
@@ -364,6 +405,15 @@ public partial class MainViewModel : ObservableObject
             if (na != nb) return na.CompareTo(nb);
         }
         return 0;
+    }
+
+    /// <summary>Czyści wersję na części liczbowe: usuwa prefiks "v", hash "+commit" i białe znaki.</summary>
+    private static string[] SplitVersion(string v)
+    {
+        v = v.Trim().TrimStart('v', 'V');
+        var plus = v.IndexOf('+');
+        if (plus >= 0) v = v[..plus];
+        return v.Split('.');
     }
 
     [RelayCommand]
@@ -464,7 +514,8 @@ public partial class MainViewModel : ObservableObject
             Persist();
             RefreshEngineState();
             DownloadProgress = 100;
-            StatusText = Localization.Loc.F("EngineDownloaded", release.TagName);
+            // nowa wersja / inne źródło silnika może wymagać odświeżenia zależności Python (uv sync)
+            StatusText = Localization.Loc.F("EngineDownloaded", release.TagName) + " " + Localization.Loc.T("EngineSyncRequired");
         }
         catch (OperationCanceledException)
         {
@@ -701,6 +752,38 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty] private string _modelLoadingText = "";
 
+    /// <summary>Formatuje rozmiar bajtów jako czytelną etykietę (GB/MB).</summary>
+    private static string FormatSize(long bytes) => bytes >= 1024L * 1024 * 1024
+        ? $"{bytes / (1024.0 * 1024.0 * 1024.0):N1} GB"
+        : $"{bytes / (1024.0 * 1024.0):N0} MB";
+
+    /// <summary>
+    /// Tekst nakładki ładowania: nazwa modelu, rozmiar danych do wczytania
+    /// i docelowa pamięć (wybrana karta GPU albo automatyczna detekcja).
+    /// </summary>
+    private string BuildModelLoadingText()
+    {
+        var name = SelectedModel?.Alias ?? Localization.Loc.T("ModelWord");
+        var sb = new System.Text.StringBuilder(Localization.Loc.F("LoadingModelNamed", name));
+        try
+        {
+            if (SelectedModel is not null && File.Exists(SelectedModel.Path))
+            {
+                var size = new FileInfo(SelectedModel.Path).Length;
+                sb.AppendLine();
+                sb.Append(Localization.Loc.F("LoadingModelData", FormatSize(size)));
+            }
+            var target = SelectedModel?.Gpu is int g ? Localization.Loc.F("LoadingModelGpu", g) : Localization.Loc.T("LoadingModelAuto");
+            sb.AppendLine();
+            sb.Append(target);
+        }
+        catch
+        {
+            // info o rozmiarze/pamięci jest pomocnicze — błąd statystyki nie może zablokować ładowania
+        }
+        return sb.ToString();
+    }
+
     [RelayCommand]
     private async Task StartServerAsync()
     {
@@ -724,11 +807,13 @@ public partial class MainViewModel : ObservableObject
         try
         {
             WriteConfig();
+            // zależności Python (uv) muszą się zgadzać z wersją silnika — synchronizujemy przed startem
+            if (!await RunEngineUvSyncAsync()) return;
             _server.Start(_settings.BasaltExe, _settings.EngineDir, _settings.ConfigPath, Port);
             ServerRunning = true;
             HealthText = Localization.Loc.T("ServerStarting");
             StatusText = Localization.Loc.T("StartingServer");
-            ModelLoadingText = Localization.Loc.F("LoadingModelNamed", SelectedModel?.Alias ?? Localization.Loc.T("ModelWord"));
+            ModelLoadingText = BuildModelLoadingText();
             IsModelLoading = true;
             _cts?.Dispose();
             _cts = new CancellationTokenSource();
@@ -743,6 +828,80 @@ public partial class MainViewModel : ObservableObject
         {
             Busy = false;
         }
+    }
+
+    /// <summary>
+    /// Uruchamia „uv sync" w katalogu silnika, aby zależności Python odpowiadały zainstalowanej wersji.
+    /// Zwraca false, gdy synchronizacja nie może zostać wykonana (brak uv / błąd) — serwer wtedy nie startuje.
+    /// </summary>
+    private async Task<bool> RunEngineUvSyncAsync()
+    {
+        var engineDir = _settings.EngineDir;
+        if (!Directory.Exists(engineDir)) return true;
+
+        string? uv = null;
+        try
+        {
+            var which = Process.Start(new ProcessStartInfo("where", "uv")
+            {
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+            });
+            if (which is null) { uv = null; }
+            else
+            {
+                var line = await which.StandardOutput.ReadLineAsync();
+                which.WaitForExit();
+                uv = string.IsNullOrWhiteSpace(line) ? null : line.Trim();
+            }
+        }
+        catch
+        {
+            uv = null;
+        }
+
+        if (uv is null)
+        {
+            StatusText = Localization.Loc.T("UvNotFound");
+            return false;
+        }
+
+        StatusText = Localization.Loc.T("EngineSyncRunning");
+        try
+        {
+            var psi = new ProcessStartInfo(uv, "sync")
+            {
+                WorkingDirectory = engineDir,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+            };
+            using var proc = Process.Start(psi);
+            if (proc is null)
+            {
+                StatusText = Localization.Loc.T("ProcessStartFailed");
+                return false;
+            }
+            proc.OutputDataReceived += (_, e) => { if (e.Data != null) AppendLog(e.Data); };
+            proc.ErrorDataReceived += (_, e) => { if (e.Data != null) AppendLog(e.Data); };
+            proc.BeginOutputReadLine();
+            proc.BeginErrorReadLine();
+            await proc.WaitForExitAsync();
+            if (proc.ExitCode != 0)
+            {
+                StatusText = Localization.Loc.F("EngineSyncFailed", proc.ExitCode, engineDir);
+                return false;
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusText = Localization.Loc.F("EngineSyncFailed", -1, engineDir) + $" ({ex.Message})";
+            return false;
+        }
+        return true;
     }
 
     private async Task PollHealthAsync(CancellationToken ct)
@@ -846,7 +1005,9 @@ public partial class MainViewModel : ObservableObject
     private void StopServer()
     {
         _cts?.Cancel();
+        _stoppingIntentionally = true;
         _server.Stop();
+        _stoppingIntentionally = false;
         ServerRunning = false;
         IsModelLoading = false;
         HealthText = Localization.Loc.T("ServerStopped");
@@ -861,6 +1022,7 @@ public partial class MainViewModel : ObservableObject
     {
         try { _cts?.Cancel(); } catch { }
         try { _downloadCts?.Cancel(); } catch { }
+        _stoppingIntentionally = true;
         _server.Stop();
         Persist();
     }

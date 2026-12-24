@@ -46,6 +46,10 @@
   <data name="PortSection" xml:space="preserve"><value>Port serwera</value></data>
   <data name="PortHint" xml:space="preserve"><value>Zmiana portu wymaga restartu serwera.</value></data>
   <data name="LogsSection" xml:space="preserve"><value>Logi serwera</value></data>
+<data name="LogPanelTitle" xml:space="preserve"><value>Logi serwera</value></data>
+<data name="BtnShowLogs" xml:space="preserve"><value>Pokaż logi</value></data>
+<data name="CloseLogConfirmTitle" xml:space="preserve"><value>Zamknąć panel logów?</value></data>
+<data name="CloseLogConfirmMsg" xml:space="preserve"><value>Czy na pewno chcesz zamknąć panel logów? Błędy serwera nie będą widoczne, dopóki ponownie nie otworzysz logów.</value></data>
   <data name="LanguageSection" xml:space="preserve"><value>Język</value></data>
   <data name="LanguageHint" xml:space="preserve"><value>Język interfejsu aplikacji.</value></data>
   <data name="LangPL" xml:space="preserve"><value>Polski</value></data>
@@ -75,6 +79,10 @@
   <data name="LoadingModelNamed" xml:space="preserve"><value>Ładowanie modelu: {0}...</value></data>
   <data name="ModelWord" xml:space="preserve"><value>model</value></data>
   <data name="ServerTimeout" xml:space="preserve"><value>Serwer nie odpowiada (timeout).</value></data>
+<data name="ServerCrashed" xml:space="preserve"><value>Serwer zatrzymany nieoczekiwanie — sprawdź logi.</value></data>
+<data name="LoadingModelData" xml:space="preserve"><value>Dane do wczytania: {0}</value></data>
+<data name="LoadingModelGpu" xml:space="preserve"><value>Pamięć docelowa: karta GPU {0}</value></data>
+<data name="LoadingModelAuto" xml:space="preserve"><value>Pamięć docelowa: automatycznie (wykryte karty GPU)</value></data>
   <data name="ModelsDirText" xml:space="preserve"><value>Folder modeli: {0}</value></data>
   <data name="NoNvidiaGpu" xml:space="preserve"><value>Nie wykryto karty NVIDIA — wybierz źródło samodzielnie.</value></data>
   <data name="GpuDetected" xml:space="preserve"><value>Wykryto: {0} → zalecane źródło: {1} (możesz wybrać inne).</value></data>
@@ -249,4 +257,10 @@
   <data name="AppUpdateAvailable" xml:space="preserve"><value>Nowa wersja aplikacji: {0} (zainstalowano: {1}).</value></data>
   <data name="DownloadingAppUpdate" xml:space="preserve"><value>Pobieranie aktualizacji aplikacji: {0}% ({1} MB)</value></data>
   <data name="AppUpdateReady" xml:space="preserve"><value>Uruchamianie instalatora aktualizacji...</value></data>
+  <data name="AppUpdateCheckFailed" xml:space="preserve"><value>Nie udało się sprawdzić aktualizacji aplikacji: {0}</value></data>
+  <data name="EngineUpdateCheckFailed" xml:space="preserve"><value>Nie udało się sprawdzić aktualizacji silnika: {0}</value></data>
+  <data name="EngineSyncRequired" xml:space="preserve"><value>Silnik został zaktualizowany lub zmieniono źródło — przed uruchomieniem serwera wykonano „uv sync”, aby zainstalować wymagane pakiety.</value></data>
+  <data name="EngineSyncRunning" xml:space="preserve"><value>Wykonywanie „uv sync” w katalogu silnika (instalowanie zależności)...</value></data>
+  <data name="EngineSyncFailed" xml:space="preserve"><value>„uv sync” nie powiódł się (kod {0}). Uruchom „uv sync” ręcznie w katalogu: {1}</value></data>
+  <data name="UvNotFound" xml:space="preserve"><value>Nie znaleziono narzędzia „uv” w PATH. Zainstaluj uv (np. „winget install astral-sh.uv”) i wykonaj „uv sync” w katalogu silnika.</value></data>
 </root>

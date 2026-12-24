@@ -74,6 +74,9 @@ public class AppUpdateService(HttpClient http)
             if (exe is null || !File.Exists(exe)) return "";
             var vi = FileVersionInfo.GetVersionInfo(exe);
             var v = vi.FileVersion ?? vi.ProductVersion ?? "";
+            // ProductVersion bywa "1.0.4+commit-hash" — odrzucamy hash
+            var plus = v.IndexOf('+');
+            if (plus >= 0) v = v[..plus];
             // ucinamy część buildu/rewizji: "1.0.4.0" → "1.0.4"
             var parts = v.Split('.');
             return parts.Length >= 3 ? string.Join('.', parts[..3]) : v;

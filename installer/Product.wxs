@@ -2,7 +2,7 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="Bazil-basalt-runer"
            Manufacturer="Bazil"
-           Version="1.0.4"
+           Version="1.0.6"
            UpgradeCode="8f4b1c6e-2a7d-4e9b-9c3f-5d6e7a8b9c0d"
            Scope="perUser"
            Language="1045"
