@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
   <resheader name="version"><value>2.0</value></resheader>
@@ -240,4 +240,13 @@
   <data name="CatMuseDetails" xml:space="preserve"><value>Kontekst 1M tokenów, obrazy i wideo, drafter DFlash 2. Dostępne pakiety 8-bit MXFP8.</value></data>
   <data name="CatErnieDesc" xml:space="preserve"><value>Model od Baidu (ERNIE).</value></data>
   <data name="CatErnieDetails" xml:space="preserve"><value>Kontekst 1M tokenów, drafter DSpark. Bez obsługi obrazów.</value></data>
+
+
+  <data name="AppSection" xml:space="preserve"><value>Aplikacja</value></data>
+  <data name="AppVersionFormat" xml:space="preserve"><value>Wersja aplikacji: {0}</value></data>
+  <data name="BtnCheckAppUpdate" xml:space="preserve"><value>Sprawdź aktualizacje</value></data>
+  <data name="BtnInstallAppUpdate" xml:space="preserve"><value>Zaktualizuj</value></data>
+  <data name="AppUpdateAvailable" xml:space="preserve"><value>Nowa wersja aplikacji: {0} (zainstalowano: {1}).</value></data>
+  <data name="DownloadingAppUpdate" xml:space="preserve"><value>Pobieranie aktualizacji aplikacji: {0}% ({1} MB)</value></data>
+  <data name="AppUpdateReady" xml:space="preserve"><value>Uruchamianie instalatora aktualizacji...</value></data>
 </root>

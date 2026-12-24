@@ -277,6 +277,32 @@
                         <Border Background="{StaticResource BgCard}" CornerRadius="10" Padding="12" Margin="0,8,0,4"
                                 BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
                             <StackPanel>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=AppSection}" Style="{StaticResource CardTitle}"/>
+                                    <Button DockPanel.Dock="Right" HorizontalAlignment="Right"
+                                            Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnCheckAppUpdate}" Padding="10,4"
+                                            Command="{Binding CheckAppUpdateCommand}"
+                                            IsEnabled="{Binding IsCheckingAppUpdate, Converter={x:Static local:BoolInverter.Instance}}"/>
+                                </DockPanel>
+                                <TextBlock Text="{Binding AppVersionText}" Style="{StaticResource Muted}" Margin="0,3,0,8"/>
+                                <Border Background="#3A2D0F" BorderBrush="#D29922" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,0,6"
+                                        Visibility="{Binding HasAppUpdate, Converter={x:Static local:BoolToVisibility.Instance}}">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnInstallAppUpdate}" Padding="10,4" Margin="8,0,0,0"
+                                                Style="{StaticResource AccentButton}"
+                                                Command="{Binding DownloadAppUpdateCommand}"
+                                                IsEnabled="{Binding IsDownloadingAppUpdate, Converter={x:Static local:BoolInverter.Instance}}"/>
+                                        <Button DockPanel.Dock="Right" Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnCancel}" Padding="10,4" Margin="8,0,0,0"
+                                                Command="{Binding CancelDownloadAppUpdateCommand}"
+                                                Visibility="{Binding IsDownloadingAppUpdate, Converter={x:Static local:BoolToVisibility.Instance}}"/>
+                                        <TextBlock Text="{Binding AppUpdateNoticeText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{StaticResource BgCard}" CornerRadius="10" Padding="12" Margin="0,8,0,4"
+                                BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+                            <StackPanel>
                                 <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=ModelsDirSection}" Style="{StaticResource CardTitle}"/>
                                 <TextBlock Text="{Binding ModelsDirText}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,3,0,8"/>
                                 <Button Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnChangeLocation}" HorizontalAlignment="Left" Padding="14,7"

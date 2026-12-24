@@ -5,6 +5,8 @@
     <AssemblyName>Bazil-basalt-runer</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <TargetFramework>net11.0-windows</TargetFramework>
+    <Version>1.0.4</Version>
+    <FileVersion>1.0.4.0</FileVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>

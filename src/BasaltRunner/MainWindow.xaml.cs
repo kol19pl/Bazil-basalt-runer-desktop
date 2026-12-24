@@ -139,6 +139,9 @@ public partial class MainWindow : System.Windows.Window
 
         // sprawdzenie aktualizacji zainstalowanego silnika
         _ = vm.CheckEngineUpdateAsync();
+
+        // sprawdzenie aktualizacji aplikacji (nowsze wydanie z GitHub Releases)
+        _ = vm.CheckAppUpdateAsync();
     }
 }
 

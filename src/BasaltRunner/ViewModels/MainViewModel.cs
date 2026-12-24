@@ -19,6 +19,7 @@ public partial class MainViewModel : ObservableObject
     private static readonly HttpClient SharedHttp = new();
     private readonly EngineService _engineService = new(SharedHttp);
     private readonly ModelCatalogService _catalogService = new(SharedHttp);
+    private readonly AppUpdateService _appUpdateService = new(SharedHttp);
     private readonly BasaltServerService _server = new();
     private CancellationTokenSource? _cts;
     private CancellationTokenSource? _downloadCts;
@@ -84,6 +85,8 @@ public partial class MainViewModel : ObservableObject
         if (!ServerRunning) HealthText = Localization.Loc.T("ServerStopped");
         OnPropertyChanged(nameof(ModelsDirText));
         OnPropertyChanged(nameof(UpdateNoticeText));
+        OnPropertyChanged(nameof(AppVersionText));
+        OnPropertyChanged(nameof(AppUpdateNoticeText));
         if (!string.IsNullOrEmpty(RecommendedEngineText)) RefreshRecommendedEngine();
         foreach (var item in Catalog) item.RaiseLocalizedProperties();
         foreach (var m in Models) m.RefreshContextInfo();
@@ -305,6 +308,96 @@ public partial class MainViewModel : ObservableObject
             // brak sieci / API — pomijamy cicho, aktualizacja nie jest krytyczna
         }
     }
+
+    // --- Aktualizacja aplikacji ---
+
+    [ObservableProperty] private bool _isCheckingAppUpdate;
+    [ObservableProperty] private bool _isDownloadingAppUpdate;
+    [ObservableProperty] private AppReleaseInfo? _availableAppUpdate;
+
+    public bool HasAppUpdate => AvailableAppUpdate is not null;
+
+    public string AppVersionText => Localization.Loc.F("AppVersionFormat", AppUpdateService.GetInstalledVersion());
+
+    public string AppUpdateNoticeText => AvailableAppUpdate is null
+        ? ""
+        : Localization.Loc.F("AppUpdateAvailable", AvailableAppUpdate.TagName, AppUpdateService.GetInstalledVersion());
+
+    partial void OnAvailableAppUpdateChanged(AppReleaseInfo? value)
+    {
+        OnPropertyChanged(nameof(HasAppUpdate));
+        OnPropertyChanged(nameof(AppUpdateNoticeText));
+    }
+
+    /// <summary>Sprawdza przy starcie, czy jest nowsze wydanie aplikacji (GitHub Releases, MSI).</summary>
+    public async Task CheckAppUpdateAsync()
+    {
+        if (IsCheckingAppUpdate) return;
+        IsCheckingAppUpdate = true;
+        try
+        {
+            var latest = await _appUpdateService.GetLatestAppReleaseAsync();
+            if (latest is null) return;
+            var current = AppUpdateService.GetInstalledVersion();
+            if (string.IsNullOrEmpty(current) || CompareVersions(latest.TagName, current) <= 0) return;
+            AvailableAppUpdate = latest;
+        }
+        catch
+        {
+            // brak sieci / API — pomijamy cicho, aktualizacja nie jest krytyczna
+        }
+        finally
+        {
+            IsCheckingAppUpdate = false;
+        }
+    }
+
+    /// <summary>Porównuje wersje "1.2.3" (prefiks "v" jest ignorowany); &gt;0 gdy a nowsze niż b.</summary>
+    private static int CompareVersions(string a, string b)
+    {
+        var pa = a.TrimStart('v').Split('.');
+        var pb = b.TrimStart('v').Split('.');
+        for (int i = 0; i < Math.Max(pa.Length, pb.Length); i++)
+        {
+            int.TryParse(i < pa.Length ? pa[i] : "0", out var na);
+            int.TryParse(i < pb.Length ? pb[i] : "0", out var nb);
+            if (na != nb) return na.CompareTo(nb);
+        }
+        return 0;
+    }
+
+    [RelayCommand]
+    private async Task DownloadAppUpdateAsync()
+    {
+        if (IsDownloadingAppUpdate || AvailableAppUpdate is null) return;
+        IsDownloadingAppUpdate = true;
+        _downloadCts = new CancellationTokenSource();
+        var ct = _downloadCts.Token;
+        try
+        {
+            var progress = new Progress<string>(msg => StatusText = msg);
+            var msiPath = await _appUpdateService.DownloadMsiAsync(AvailableAppUpdate, progress, ct);
+            StatusText = Localization.Loc.T("AppUpdateReady");
+            AppUpdateService.RunInstaller(msiPath);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = Localization.Loc.T("EngineDownloadCancelled");
+        }
+        catch (Exception ex)
+        {
+            StatusText = Localization.Loc.F("DownloadError", ex.Message);
+        }
+        finally
+        {
+            IsDownloadingAppUpdate = false;
+            _downloadCts?.Dispose();
+            _downloadCts = null;
+        }
+    }
+
+    [RelayCommand]
+    private void CancelDownloadAppUpdate() => _downloadCts?.Cancel();
 
     /// <summary>Wczytuje listę wydań z GitHub (najnowsze pierwsze) z archiwum windows-x64.</summary>
     [RelayCommand]
