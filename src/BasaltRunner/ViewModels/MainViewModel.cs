@@ -1,0 +1,610 @@
+﻿using System.Collections.ObjectModel;
+using System.IO;
+using System.Net.Http;
+using System.Text.Json;
+using BasaltRunner.Models;
+using BasaltRunner.Services;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Win32;
+
+namespace BasaltRunner.ViewModels;
+
+public partial class MainViewModel : ObservableObject
+{
+    private readonly AppSettings _settings;
+    private static readonly HttpClient SharedHttp = new();
+    private readonly EngineService _engineService = new(SharedHttp);
+    private readonly ModelCatalogService _catalogService = new(SharedHttp);
+    private readonly BasaltServerService _server = new();
+    private CancellationTokenSource? _cts;
+    private CancellationTokenSource? _downloadCts;
+    private string _modelsDir;
+
+    public ObservableCollection<ModelEntry> Models { get; } = new();
+    public ObservableCollection<CatalogItemViewModel> Catalog { get; } = [];
+
+    [ObservableProperty] private string _engineVersion = "brak";
+    [ObservableProperty] private string _statusText = "Silnik nie został pobrany.";
+    [ObservableProperty] private string _healthText = "Serwer zatrzymany";
+    [ObservableProperty] private bool _engineReady;
+    [ObservableProperty] private bool _serverRunning;
+    [ObservableProperty] private double _downloadProgress;
+    [ObservableProperty] private bool _busy;
+    [ObservableProperty] private string _monitorUrl = "http://127.0.0.1:8080";
+    [ObservableProperty] private string _logText = "";
+    [ObservableProperty] private int _selectedTab;
+    [ObservableProperty] private CatalogItemViewModel? _selectedCatalogItem;
+    [ObservableProperty] private int _port = 8080;
+
+    /// <summary>Wywoływane gdy użytkownik potwierdza brak silnika — aplikacja przechodzi do ustawień.</summary>
+    public event Action? NavigateToSettings;
+
+    public string ModelsDir => _modelsDir;
+
+    public string ModelsDirText => $"Folder modeli: {_modelsDir}";
+
+    public MainViewModel()
+    {
+        _settings = AppSettings.Load();
+        foreach (var m in _settings.Models) Models.Add(m);
+        Port = _settings.Port;
+        MonitorUrl = $"http://127.0.0.1:{_settings.Port}";
+        // domyślna zakładka: Ustawienia gdy brak silnika, inaczej Pobrane modele (jeśli są) lub Katalog
+        SelectedTab = !EngineReady ? 3 : Models.Count > 0 ? 1 : 0;
+        // przywróć ostatnio używany model
+        if (!string.IsNullOrEmpty(_settings.LastModelPath))
+            SelectedModel = Models.FirstOrDefault(m => m.Path == _settings.LastModelPath);
+        // przywróć ostatnio użyte źródło silnika
+        SelectedEngineSource = EngineSources.FirstOrDefault(s =>
+            string.Equals(s.Repo, _settings.EngineSourceRepo, StringComparison.OrdinalIgnoreCase)) ?? EngineSources[0];
+        _modelsDir = string.IsNullOrWhiteSpace(_settings.ModelsDir)
+            ? Path.Combine(_settings.DataDir, "models")
+            : _settings.ModelsDir;
+        foreach (var item in ModelCatalogService.Catalog)
+            Catalog.Add(new CatalogItemViewModel(item, _catalogService, _modelsDir));
+        _server.LogReceived += line => AppendLog(line);
+        _server.Stopped += () =>
+        {
+            ServerRunning = false;
+            HealthText = "Serwer zatrzymany";
+        };
+        RefreshEngineState();
+    }
+
+    // --- Stan nawigacji ---
+
+    public bool IsMonitorTab => SelectedTab == 4 && SelectedCatalogItem is null;
+    public bool IsCatalogTab => SelectedTab == 0 && SelectedCatalogItem is null;
+    public bool IsModelsTab => SelectedTab == 1 && SelectedCatalogItem is null;
+    public bool IsSettingsTab => SelectedTab == 3 && SelectedCatalogItem is null;
+
+    /// <summary>[SelectedCatalogItem, SelectedTab] dla konwertera PaneVisibility.</summary>
+    public object[] MultiPaneState => [SelectedCatalogItem!, SelectedTab];
+
+    partial void OnSelectedTabChanged(int value) => RaiseNavProperties();
+    partial void OnSelectedCatalogItemChanged(CatalogItemViewModel? value)
+    {
+        if (value is not null) _ = value.LoadFilesAsync();
+        RaiseNavProperties();
+    }
+
+    private void RaiseNavProperties()
+    {
+        OnPropertyChanged(nameof(IsMonitorTab));
+        OnPropertyChanged(nameof(IsCatalogTab));
+        OnPropertyChanged(nameof(IsModelsTab));
+        OnPropertyChanged(nameof(IsSettingsTab));
+        OnPropertyChanged(nameof(MultiPaneState));
+    }
+
+    [RelayCommand]
+    private void SelectMonitor()
+    {
+        SelectedCatalogItem = null;
+        SelectedTab = 4;
+    }
+
+    [RelayCommand]
+    private void SelectTab(string? index)
+    {
+        SelectedCatalogItem = null;
+        SelectedTab = int.TryParse(index, out var i) ? i : 0;
+    }
+
+    [RelayCommand]
+    private void SelectCatalogItem(CatalogItemViewModel? item) => SelectedCatalogItem = item;
+
+    [RelayCommand]
+    private void CloseCatalog() => SelectedCatalogItem = null;
+
+    // --- Pomocnicze ---
+
+    private const int MaxLogLines = 5000;
+
+    private void AppendLog(string line)
+    {
+        LogText += line + Environment.NewLine;
+        // tniemy logi, żeby nie rosły w nieskończoność
+        var lines = LogText.Split('\n');
+        if (lines.Length > MaxLogLines)
+            LogText = string.Join('\n', lines[^MaxLogLines..]);
+    }
+
+    private void RefreshEngineState()
+    {
+        EngineReady = File.Exists(_settings.BasaltExe);
+        EngineVersion = EngineReady ? _settings.EngineVersion : "brak";
+        StatusText = EngineReady
+            ? $"Silnik gotowy ({_settings.EngineVersion})."
+            : "Silnik nie został pobrany.";
+    }
+
+    /// <summary>Zwraca true gdy silnik jest dostępny; w przeciwnym razie przechodzi do ustawień.</summary>
+    public bool EnsureEngine()
+    {
+        if (EngineReady) return true;
+        SelectedTab = 3;
+        NavigateToSettings?.Invoke();
+        return false;
+    }
+
+    private void Persist()
+    {
+        _settings.Models = Models.ToList();
+        _settings.ModelsDir = _modelsDir;
+        _settings.Save();
+    }
+
+    partial void OnPortChanged(int value)
+    {
+        if (value is < 1 or > 65535) return;
+        _settings.Port = value;
+        MonitorUrl = $"http://127.0.0.1:{value}";
+        Persist();
+    }
+
+    // --- Silnik ---
+
+    [ObservableProperty] private bool _isDownloadingEngine;
+
+    /// <summary>Wydania silnika do wyboru (do pobrania starszej wersji); pusta dopóki nie zostaną wczytane.</summary>
+    [ObservableProperty] private List<ReleaseInfo> _engineReleases = [];
+
+    [ObservableProperty] private ReleaseInfo? _selectedEngineRelease;
+
+    [ObservableProperty] private bool _isLoadingReleases;
+
+    /// <summary>Źródła silnika (repozytorium) — Ampere / Ada / ogólny.</summary>
+    public EngineSource[] EngineSources => EngineService.Sources;
+
+    [ObservableProperty] private EngineSource? _selectedEngineSource;
+
+    /// <summary>Etykieta zalecanego źródła na podstawie wykrytej karty NVIDIA (informacyjnie).</summary>
+    [ObservableProperty] private string _recommendedEngineText = "";
+
+    partial void OnSelectedEngineSourceChanged(EngineSource? value)
+    {
+        // zmiana źródła czyści listę wersji i wczytuje nową
+        EngineReleases = [];
+        SelectedEngineRelease = null;
+        _ = LoadEngineReleasesAsync();
+    }
+
+    /// <summary>Detekcja karty NVIDIA przez nvidia-smi; zwraca np. "NVIDIA GeForce RTX 4070".</summary>
+    private static string? DetectGpuName()
+    {
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo("nvidia-smi", "--query-gpu=name --format=csv,noheader")
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            using var p = System.Diagnostics.Process.Start(psi);
+            if (p is null) return null;
+            var output = p.StandardOutput.ReadToEnd().Trim();
+            p.WaitForExit(5000);
+            return p.ExitCode == 0 && output.Length > 0 ? output.Split('\n')[0].Trim() : null;
+        }
+        catch
+        {
+            return null; // brak nvidia-smi / sterowników — zalecanie pomijamy
+        }
+    }
+
+    /// <summary>Wybiera zalecane źródło silnika na podstawie wykrytej karty (informacyjnie, bez blokowania).</summary>
+    public void RefreshRecommendedEngine()
+    {
+        var gpu = DetectGpuName();
+        if (gpu is null)
+        {
+            RecommendedEngineText = "Nie wykryto karty NVIDIA — wybierz źródło samodzielnie.";
+            return;
+        }
+        var upper = gpu.ToUpperInvariant();
+        EngineSource recommended = upper.Contains("RTX 30") || upper.Contains("SM_86") || upper.Contains("AMPERE")
+            ? EngineSources[0]
+            : upper.Contains("RTX 40") || upper.Contains("ADA")
+                ? EngineSources[1]
+                : EngineSources[2];
+        SelectedEngineSource ??= recommended;
+        RecommendedEngineText = $"Wykryto: {gpu} → zalecane źródło: {recommended.Label} (możesz wybrać inne).";
+    }
+
+    /// <summary>Informacja o dostępnej aktualizacji silnika (null = brak / aktualna).</summary>
+    [ObservableProperty] private ReleaseInfo? _availableEngineUpdate;
+
+    public bool HasEngineUpdate => AvailableEngineUpdate is not null;
+
+    public string UpdateNoticeText => AvailableEngineUpdate is null
+        ? ""
+        : $"Nowa wersja silnika: {AvailableEngineUpdate.TagName} (zainstalowano: {_settings.EngineVersion}).";
+
+    partial void OnAvailableEngineUpdateChanged(ReleaseInfo? value)
+    {
+        OnPropertyChanged(nameof(HasEngineUpdate));
+        OnPropertyChanged(nameof(UpdateNoticeText));
+    }
+
+    /// <summary>Sprawdza przy starcie, czy dla zainstalowanego silnika jest nowsze wydanie.</summary>
+    public async Task CheckEngineUpdateAsync()
+    {
+        if (!EngineReady || string.IsNullOrEmpty(_settings.EngineVersion)) return;
+        try
+        {
+            var repo = SelectedEngineSource?.Repo ?? _settings.EngineSourceRepo ?? EngineSources[0].Repo;
+            var latest = await _engineService.GetLatestWindowsReleaseAsync(repo);
+            if (latest is null || latest.TagName == _settings.EngineVersion) return;
+            AvailableEngineUpdate = latest;
+            // automatycznie ustaw wersję do pobrania na najnowszą
+            SelectedEngineRelease = EngineReleases.FirstOrDefault(r => r.TagName == latest.TagName) ?? latest;
+            StatusText = $"Dostępna aktualizacja silnika: {latest.TagName} (zainstalowano {_settings.EngineVersion}).";
+        }
+        catch
+        {
+            // brak sieci / API — pomijamy cicho, aktualizacja nie jest krytyczna
+        }
+    }
+
+    /// <summary>Wczytuje listę wydań z GitHub (najnowsze pierwsze) z archiwum windows-x64.</summary>
+    [RelayCommand]
+    private async Task LoadEngineReleasesAsync()
+    {
+        if (IsLoadingReleases) return;
+        var source = SelectedEngineSource ?? EngineSources[0];
+        IsLoadingReleases = true;
+        try
+        {
+            var releases = await _engineService.GetWindowsReleasesAsync(source.Repo);
+            EngineReleases = releases;
+            if (SelectedEngineRelease is null || releases.All(r => r.TagName != SelectedEngineRelease.TagName))
+                SelectedEngineRelease = releases.FirstOrDefault();
+            if (releases.Count == 0)
+                StatusText = $"Nie znaleziono wydań z archiwum Windows w {source.Label}.";
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Błąd pobierania listy wydań: {ex.Message}";
+        }
+        finally
+        {
+            IsLoadingReleases = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task DownloadEngineAsync()
+    {
+        if (Busy || IsDownloadingEngine) return;
+        IsDownloadingEngine = true;
+        _downloadCts = new CancellationTokenSource();
+        var ct = _downloadCts.Token;
+        try
+        {
+            var source = SelectedEngineSource ?? EngineSources[0];
+            // wybrana wersja z listy, albo najnowsza jeśli nic nie wybrano
+            ReleaseInfo? release = SelectedEngineRelease;
+            if (release is null)
+            {
+                StatusText = $"Sprawdzanie najnowszej wersji ({source.Label})...";
+                release = await _engineService.GetLatestWindowsReleaseAsync(source.Repo, ct);
+            }
+            if (release is null)
+            {
+                StatusText = "Nie znaleziono archiwum Windows w najnowszym wydaniu.";
+                return;
+            }
+            var progress = new Progress<string>(msg =>
+            {
+                StatusText = msg;
+                if (msg.Contains('%') && int.TryParse(msg.Split('%')[0].Split(':').Last().Trim(), out var pct))
+                    DownloadProgress = pct;
+            });
+            if (ServerRunning)
+            {
+                StatusText = "Zatrzymaj serwer przed zmianą wersji silnika.";
+                return;
+            }
+            await _engineService.DownloadAndExtractAsync(release, _settings.EngineDir, progress, ct);
+            _settings.EngineVersion = release.TagName;
+            _settings.EngineSourceRepo = source.Repo;
+            Persist();
+            RefreshEngineState();
+            DownloadProgress = 100;
+            StatusText = $"Silnik {release.TagName} pobrany i rozpakowany.";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = "Pobieranie silnika anulowane.";
+            DownloadProgress = 0;
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Błąd pobierania: {ex.Message}";
+        }
+        finally
+        {
+            IsDownloadingEngine = false;
+            _downloadCts?.Dispose();
+            _downloadCts = null;
+        }
+    }
+
+    [RelayCommand]
+    private void CancelDownloadEngine() => _downloadCts?.Cancel();
+
+    // --- Katalog / modele ---
+
+    [RelayCommand]
+    private async Task DownloadCatalogFileAsync(CatalogFileViewModel? file)
+    {
+        if (file is null || file.IsDownloading) return;
+        await file.Parent.DownloadAsync(file);
+        var dest = file.DestPath;
+        if (file.IsDownloaded && !Models.Any(m => m.Path == dest))
+        {
+            // maks. kontekst modelu — z opisu katalogu (np. "Kontekst 262K tokenów")
+            var supported = ParseContextFromDescription(file.Parent.Item.Details);
+            Models.Add(new ModelEntry
+            {
+                Path = dest,
+                Alias = Path.GetFileNameWithoutExtension(file.Name),
+                MaxContextSupported = supported,
+            });
+            Persist();
+        }
+    }
+
+    /// <summary>Anuluje trwające pobieranie modelu z katalogu.</summary>
+    [RelayCommand]
+    private void CancelCatalogDownload(CatalogFileViewModel? file)
+    {
+        if (file is null) return;
+        file.Parent.CancelDownload(file);
+    }
+
+    /// <summary>Wyciąga maksymalny kontekst z opisu katalogu, np. "Kontekst 262K tokenów" → 268435456... (262144).</summary>
+    private static int? ParseContextFromDescription(string? description)
+    {
+        if (string.IsNullOrEmpty(description)) return null;
+        var m = System.Text.RegularExpressions.Regex.Match(description, @"(\d+)\s*[KkMm]");
+        if (!m.Success) return null;
+        if (!int.TryParse(m.Groups[1].Value, out var n)) return null;
+        var unit = description[m.Index + m.Length - 1];
+        return unit is 'K' or 'k' ? n * 1024 : n * 1024 * 1024;
+    }
+
+    [RelayCommand]
+    private void RefreshCatalogStates()
+    {
+        foreach (var item in Catalog) item.RefreshAllStates();
+    }
+
+    [RelayCommand]
+    private void AddModel()
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = "Wybierz plik modelu .basalt",
+            Filter = "Pakiety Basalt (*.basalt)|*.basalt|Wszystkie pliki (*.*)|*.*",
+        };
+        if (dlg.ShowDialog() != true) return;
+        var path = dlg.FileName;
+        Models.Add(new ModelEntry { Path = path, Alias = Path.GetFileNameWithoutExtension(path) });
+        Persist();
+    }
+
+    [RelayCommand]
+    private void RemoveModel(ModelEntry? model)
+    {
+        if (model is null) return;
+        Models.Remove(model);
+        if (SelectedModel == model) SelectedModel = null;
+        if (_settings.LastModelPath == model.Path) _settings.LastModelPath = null;
+        Persist();
+    }
+
+    [ObservableProperty] private ModelEntry? _selectedModel;
+    [ObservableProperty] private bool _isSettingsEditorOpen;
+    [ObservableProperty] private List<SettingRow> _modelSettings = [];
+    [ObservableProperty] private string _settingsEditorTitle = "";
+
+    [RelayCommand]
+    private void OpenModelSettings(ModelEntry? model)
+    {
+        if (model is null) return;
+        SelectedModel = model;
+        SettingsEditorTitle = $"Ustawienia: {model.Alias}";
+        ModelSettings = BasaltRunner.ViewModels.ModelSettings.Build(model);
+        foreach (var row in ModelSettings) row.Load(BasaltRunner.ViewModels.ModelSettings.Get(model, row.Key));
+        IsSettingsEditorOpen = true;
+    }
+
+    [RelayCommand]
+    private void SaveModelSettings()
+    {
+        if (SelectedModel is null) return;
+        foreach (var row in ModelSettings) BasaltRunner.ViewModels.ModelSettings.Apply(SelectedModel, row);
+        Persist();
+        IsSettingsEditorOpen = false;
+        StatusText = $"Zapisano ustawienia modelu {SelectedModel.Alias}.";
+    }
+
+    [RelayCommand]
+    private void CancelModelSettings() => IsSettingsEditorOpen = false;
+
+    /// <summary>Uruchamia serwer z wybranym modelem (tylko ten model w konfiguracji).</summary>
+    [RelayCommand]
+    private async Task RunModelAsync(ModelEntry? model)
+    {
+        if (model is null) return;
+        SelectedModel = model;
+        _settings.LastModelPath = model.Path;
+        Persist();
+        await StartServerAsync();
+    }
+
+    [RelayCommand]
+    private void ChangeModelsDir()
+    {
+        var dlg = new OpenFolderDialog { Title = "Wybierz folder z modelami" };
+        if (dlg.ShowDialog() != true) return;
+        _modelsDir = dlg.FolderName;
+        // katalog modeli musi trafić do pozycji katalogu, żeby pobieranie szło do nowego folderu
+        foreach (var item in Catalog) item.ModelsDir = _modelsDir;
+        OnPropertyChanged(nameof(ModelsDir));
+        OnPropertyChanged(nameof(ModelsDirText));
+        Persist();
+    }
+
+    // --- Serwer ---
+
+    private void WriteConfig()
+    {
+        var config = new BasaltConfig { Server = new ServerSection { Port = _settings.Port } };
+        var toServe = SelectedModel is not null ? [SelectedModel] : Models.ToList();
+        foreach (var m in toServe)
+        {
+            // ścieżka względem folderu silnika, jeśli plik leży w nim lub pod nim
+            var rel = m.Path;
+            if (Path.IsPathRooted(rel))
+            {
+                var engineFull = Path.GetFullPath(_settings.EngineDir);
+                var full = Path.GetFullPath(rel);
+                // prefiks z separatorem, żeby nie pasować do np. "...\engine2"
+                if (full.StartsWith(engineFull + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                    rel = Path.GetRelativePath(engineFull, full);
+            }
+            config.Models.Add(new ModelEntry
+            {
+                Path = rel.Replace('\\', '/'),
+                Alias = string.IsNullOrWhiteSpace(m.Alias) ? Path.GetFileNameWithoutExtension(m.Path) : m.Alias,
+                Gpu = m.Gpu,
+                GpuMode = m.GpuMode,
+                Kv = m.Kv,
+                MaxContext = m.MaxContext,
+                MaxRunning = m.MaxRunning,
+                Vision = m.Vision,
+                IdleSleep = m.IdleSleep,
+                MinFreeVramMib = m.MinFreeVramMib,
+                ReasoningEffort = m.ReasoningEffort,
+                Temperature = m.Temperature,
+                TopP = m.TopP,
+                TopK = m.TopK,
+                MinP = m.MinP,
+                RepetitionPenalty = m.RepetitionPenalty,
+                PenaltyLastN = m.PenaltyLastN,
+            });
+        }
+        File.WriteAllText(_settings.ConfigPath, JsonSerializer.Serialize(config, AppSettings.JsonOptions));
+    }
+
+    [RelayCommand]
+    private async Task StartServerAsync()
+    {
+        if (Busy || ServerRunning) return;
+        if (!EnsureEngine())
+        {
+            StatusText = "Brak silnika — przejdź do ustawień, aby go pobrać.";
+            return;
+        }
+        if (Models.Count == 0)
+        {
+            StatusText = "Dodaj przynajmniej jeden model przed uruchomieniem.";
+            return;
+        }
+        if (Port is < 1 or > 65535)
+        {
+            StatusText = "Nieprawidłowy numer portu (1-65535).";
+            return;
+        }
+        Busy = true;
+        try
+        {
+            WriteConfig();
+            _server.Start(_settings.BasaltExe, _settings.EngineDir, _settings.ConfigPath, Port);
+            ServerRunning = true;
+            HealthText = "Serwer startuje...";
+            StatusText = "Uruchamianie serwera...";
+            _cts?.Dispose();
+            _cts = new CancellationTokenSource();
+            _ = PollHealthAsync(_cts.Token);
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Błąd uruchamiania: {ex.Message}";
+            ServerRunning = false;
+        }
+        finally
+        {
+            Busy = false;
+        }
+    }
+
+    private async Task PollHealthAsync(CancellationToken ct)
+    {
+        int attempts = 0;
+        while (!ct.IsCancellationRequested && ServerRunning && attempts < 300)
+        {
+            var health = await BasaltServerService.CheckHealthAsync(Port, ct);
+            if (health is not null)
+            {
+                HealthText = health.Loaded ? "Serwer działa — model załadowany" : "Serwer działa — ładowanie modelu...";
+                StatusText = "Serwer działa.";
+                return;
+            }
+            attempts++;
+            try
+            {
+                await Task.Delay(2000, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+        }
+        if (!ct.IsCancellationRequested && ServerRunning)
+            HealthText = "Serwer nie odpowiada (timeout).";
+    }
+
+    [RelayCommand]
+    private void StopServer()
+    {
+        _cts?.Cancel();
+        _server.Stop();
+        ServerRunning = false;
+        HealthText = "Serwer zatrzymany";
+        StatusText = "Serwer zatrzymany.";
+    }
+}
+
+
+
+
+
+
+
+
