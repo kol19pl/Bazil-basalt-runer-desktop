@@ -14,7 +14,7 @@ public class BasaltServerService
     public event Action<string>? LogReceived;
     public event Action? Stopped;
 
-    public void Start(string exePath, string workingDir, string configPath, int port)
+    public void Start(string exePath, string workingDir, string configPath)
     {
         if (IsRunning) throw new InvalidOperationException(Localization.Loc.T("ServerAlreadyRunning"));
         if (!File.Exists(exePath)) throw new FileNotFoundException(Localization.Loc.T("BasaltExeMissing"));
@@ -29,22 +29,23 @@ public class BasaltServerService
             RedirectStandardError = true,
             CreateNoWindow = true,
         };
-        _process = Process.Start(psi) ?? throw new InvalidOperationException(Localization.Loc.T("ProcessStartFailed"));
+        var proc = Process.Start(psi) ?? throw new InvalidOperationException(Localization.Loc.T("ProcessStartFailed"));
+        _process = proc;
         // bez EnableRaisingEvents zdarzenie Exited nigdy nie zostanie wyzwolone
-        _process.EnableRaisingEvents = true;
-        _process.OutputDataReceived += (_, e) => { if (e.Data != null) LogReceived?.Invoke(e.Data); };
-        _process.ErrorDataReceived += (_, e) => { if (e.Data != null) LogReceived?.Invoke(e.Data); };
-        _process.Exited += (_, _) =>
+        proc.EnableRaisingEvents = true;
+        proc.OutputDataReceived += (_, e) => { if (e.Data != null) LogReceived?.Invoke(e.Data); };
+        proc.ErrorDataReceived += (_, e) => { if (e.Data != null) LogReceived?.Invoke(e.Data); };
+        proc.Exited += (_, _) =>
         {
-            var proc = _process;
             int? exitCode = null;
-            try { exitCode = proc?.ExitCode; } catch { /* process may be gone */ }
+            try { exitCode = proc.ExitCode; } catch { /* process may be gone */ }
             LogReceived?.Invoke(Localization.Loc.F("ProcessExited", exitCode));
-            _process = null;
+            // nie czyść stanu, jeśli w międzyczasie startowaliśmy nowy proces
+            if (ReferenceEquals(_process, proc)) _process = null;
             Stopped?.Invoke();
         };
-        _process.BeginOutputReadLine();
-        _process.BeginErrorReadLine();
+        proc.BeginOutputReadLine();
+        proc.BeginErrorReadLine();
     }
 
     public void Stop()

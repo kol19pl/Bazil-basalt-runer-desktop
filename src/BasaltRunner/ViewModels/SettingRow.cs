@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace BasaltRunner.ViewModels;
 
@@ -14,6 +14,12 @@ public partial class SettingRow : ObservableObject
     public string Kind { get; init; } = "text";
 
     public bool IsEditable => Kind != "readonly";
+
+    /// <summary>False gdy model nie obsługuje tej opcji (wiersz wygaszony).</summary>
+    public bool IsEnabled { get; set; } = true;
+
+    /// <summary>Notatka wyświetlana przy wygaszonej opcji (np. "model nie obsługuje tej opcji").</summary>
+    public string? DisabledNote { get; set; }
 
     public string[] Options { get; init; } = [];
 
@@ -55,11 +61,15 @@ public partial class SettingRow : ObservableObject
         if (idx >= 0 && idx < Options.Length) ComboValue = Options[idx];
     }
 
-    /// <summary>Formatuje wartość suwaka z precyzją wynikającą z kroku (Step &lt; 1 → miejsca dziesiętne).</summary>
+    /// <summary>
+    /// Formatuje wartość suwaka z precyzją wynikającą z kroku (Step &lt; 1 → miejsca dziesiętne).
+    /// Zawsze InvariantCulture i bez separatorów tysięcy — wartość trafia do parsowania
+    /// w ModelSettings.Apply, które nie akceptuje separatorów grupowania.
+    /// </summary>
     private string FormatSlider(double v) =>
         Step >= 1
-            ? ((long)Math.Round(v, MidpointRounding.AwayFromZero)).ToString(System.Globalization.CultureInfo.CurrentCulture)
-            : v.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
+            ? ((long)Math.Round(v, MidpointRounding.AwayFromZero)).ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 
     public string ValueText => Kind switch
     {
@@ -80,7 +90,7 @@ public partial class SettingRow : ObservableObject
                     break;
                 case "slider":
                     SliderValue = double.TryParse(value, System.Globalization.NumberStyles.Any,
-                        System.Globalization.CultureInfo.CurrentCulture, out var d)
+                        System.Globalization.CultureInfo.InvariantCulture, out var d)
                         ? Math.Clamp(d, Min, Max)
                         : Min;
                     break;

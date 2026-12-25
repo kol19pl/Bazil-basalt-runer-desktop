@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Input;
 
 namespace BasaltRunner;
@@ -27,6 +27,16 @@ public static class BorderInput
         {
             if (GetSelectCommand(el) is { } cmd && cmd.CanExecute(GetCommandParameter(el)))
                 cmd.Execute(GetCommandParameter(el));
+        };
+        // obsługa klawiatury: Border nie jest fokusalny domyślnie — ustaw by nie przechwytywał fokusu
+        // i reaguj na Enter/Spacja, gdy element jest podyrektowo oznaczony (Focusable w XAML)
+        el.PreviewKeyDown += (_, keyEvent) =>
+        {
+            if (keyEvent.Key is not (Key.Enter or Key.Space)) return;
+            if (GetSelectCommand(el) is not { } cmd) return;
+            if (!cmd.CanExecute(GetCommandParameter(el))) return;
+            cmd.Execute(GetCommandParameter(el));
+            keyEvent.Handled = true;
         };
     }
 }

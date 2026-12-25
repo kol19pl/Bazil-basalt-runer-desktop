@@ -16,52 +16,124 @@ public class AppUpdateService(HttpClient http)
 {
     private const string Repo = "kol19pl/Bazil-basalt-runer-desktop";
 
+    /// <summary>Katalog na pobrane aktualizacje — sprzątany przy starcie aplikacji.</summary>
+    public static string UpdateCacheDir =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BasaltRunner", "updates");
+
     public async Task<AppReleaseInfo?> GetLatestAppReleaseAsync(CancellationToken ct = default)
     {
-        var release = await http.GetFromJsonAsync<JsonElement>(
-            $"https://api.github.com/repos/{Repo}/releases/latest", cancellationToken: ct);
-        var tag = release.GetProperty("tag_name").GetString()!;
-        foreach (var a in release.GetProperty("assets").EnumerateArray())
+        using var resp = await http.GetAsync($"https://api.github.com/repos/{Repo}/releases/latest", ct);
+        if (!resp.IsSuccessStatusCode)
+            throw new HttpRequestException(Localization.Loc.F("GitHubApiError", (int)resp.StatusCode, Repo));
+        var release = await resp.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
+        if (!release.TryGetProperty("tag_name", out var tagEl)) return null;
+        var tag = tagEl.GetString() ?? "";
+        // release bez assets (np. draft) nie ma tego pola — TryGetProperty zamiast GetProperty
+        if (!release.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array) return null;
+        foreach (var a in assets.EnumerateArray())
         {
-            var name = a.GetProperty("name").GetString() ?? "";
-            if (name.EndsWith(".msi", StringComparison.OrdinalIgnoreCase))
-            {
-                return new AppReleaseInfo(
-                    tag,
-                    a.GetProperty("browser_download_url").GetString()!,
-                    a.GetProperty("size").GetInt64());
-            }
+            if (!a.TryGetProperty("name", out var nameEl)) continue;
+            var name = nameEl.GetString() ?? "";
+            if (!name.EndsWith(".msi", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!a.TryGetProperty("browser_download_url", out var urlEl)) continue;
+            var url = urlEl.GetString();
+            if (string.IsNullOrWhiteSpace(url)) continue;
+            var size = a.TryGetProperty("size", out var sizeEl) && sizeEl.TryGetInt64(out var s) ? s : 0L;
+            return new AppReleaseInfo(tag, url, size);
         }
         return null;
     }
 
-    /// <summary>Pobiera instalator MSI do pliku tymczasowego; zwraca ścieżkę.</summary>
+    /// <summary>
+    /// Pobiera instalator MSI do katalogu aktualizacji; zwraca ścieżkę.
+    /// Pisze do pliku .tmp i dopiero po sukcesie zamienia na docelowy,
+    /// żeby nie zostawiać częściowego pliku przy błędzie lub anulowaniu.
+    /// </summary>
     public async Task<string> DownloadMsiAsync(AppReleaseInfo release, IProgress<string> progress, CancellationToken ct = default)
     {
-        var msiPath = Path.Combine(Path.GetTempPath(), $"Bazil-basalt-runer-{release.TagName}.msi");
-        using (var resp = await http.GetAsync(release.MsiUrl, HttpCompletionOption.ResponseHeadersRead, ct))
+        var safeTag = string.Join('_', release.TagName.Split(Path.GetInvalidFileNameChars()));
+        if (string.IsNullOrWhiteSpace(safeTag)) safeTag = "latest";
+        Directory.CreateDirectory(UpdateCacheDir);
+        var msiPath = Path.Combine(UpdateCacheDir, $"Bazil-basalt-runer-{safeTag}.msi");
+        var tmpPath = msiPath + ".tmp";
+        try
         {
-            resp.EnsureSuccessStatusCode();
-            var total = resp.Content.Headers.ContentLength ?? release.Size;
-            using var fs = File.Create(msiPath);
-            var buffer = new byte[81920];
-            long done = 0;
-            int lastPct = -1;
-            await using var net = await resp.Content.ReadAsStreamAsync(ct);
-            int read;
-            while ((read = await net.ReadAsync(buffer, ct)) > 0)
+            using (var resp = await http.GetAsync(release.MsiUrl, HttpCompletionOption.ResponseHeadersRead, ct))
             {
-                await fs.WriteAsync(buffer.AsMemory(0, read), ct);
-                done += read;
-                var pct = total > 0 ? (int)(done * 100 / total) : 0;
-                if (pct != lastPct)
+                resp.EnsureSuccessStatusCode();
+                var total = resp.Content.Headers.ContentLength ?? release.Size;
+                await using (var fs = File.Create(tmpPath))
+                await using (var net = await resp.Content.ReadAsStreamAsync(ct))
                 {
-                    lastPct = pct;
-                    progress.Report(Localization.Loc.F("DownloadingAppUpdate", pct, done / 1_048_576));
+                    var buffer = new byte[81920];
+                    long done = 0;
+                    int lastPct = -1;
+                    int read;
+                    while ((read = await net.ReadAsync(buffer, ct)) > 0)
+                    {
+                        await fs.WriteAsync(buffer.AsMemory(0, read), ct);
+                        done += read;
+                        var pct = total > 0 ? (int)(done * 100 / total) : 0;
+                        if (pct != lastPct)
+                        {
+                            lastPct = pct;
+                            progress.Report(Localization.Loc.F("DownloadingAppUpdate", pct, done / 1_048_576));
+                        }
+                    }
                 }
             }
+            // sukces — podmiana nazwy; plik z poprzedniego pobrania nadpisujemy
+            if (File.Exists(msiPath)) File.Delete(msiPath);
+            File.Move(tmpPath, msiPath);
+        }
+        catch
+        {
+            TryDelete(tmpPath);
+            throw;
         }
         return msiPath;
+    }
+
+    /// <summary>Usuwa pobrane, ale niezainstalowane aktualizacje (starsze lub równe bieżącej wersji).</summary>
+    public static void CleanupStaleDownloads()
+    {
+        try
+        {
+            if (!Directory.Exists(UpdateCacheDir)) return;
+            var current = GetInstalledVersion();
+            foreach (var file in Directory.GetFiles(UpdateCacheDir, "Bazil-basalt-runer-*.msi*"))
+            {
+                var name = Path.GetFileNameWithoutExtension(file);
+                var tag = name.StartsWith("Bazil-basalt-runer-", StringComparison.OrdinalIgnoreCase)
+                    ? name["Bazil-basalt-runer-".Length..]
+                    : "";
+                if (string.IsNullOrEmpty(current) || string.IsNullOrEmpty(tag)) continue;
+                if (CompareVersionTags(tag, current) <= 0) TryDelete(file);
+            }
+        }
+        catch
+        {
+            // sprzątanie nie może wywrócić startu aplikacji
+        }
+    }
+
+    /// <summary>Porównuje tag wydania ("v1.2.3") z wersją zainstalowaną; &gt;0 gdy tag nowszy.</summary>
+    private static int CompareVersionTags(string tag, string installed)
+    {
+        var pa = tag.Trim().TrimStart('v', 'V').Split('.');
+        var pb = installed.Split('.');
+        for (int i = 0; i < Math.Max(pa.Length, pb.Length); i++)
+        {
+            int.TryParse(i < pa.Length ? pa[i] : "0", out var na);
+            int.TryParse(i < pb.Length ? pb[i] : "0", out var nb);
+            if (na != nb) return na.CompareTo(nb);
+        }
+        return 0;
+    }
+
+    private static void TryDelete(string path)
+    {
+        try { if (File.Exists(path)) File.Delete(path); } catch { /* best effort */ }
     }
 
     /// <summary>Wersja zainstalowanej aplikacji (z atrybutu wersji pliku EXE), np. "1.0.4".</summary>
@@ -87,16 +159,15 @@ public class AppUpdateService(HttpClient http)
     }
 
     /// <summary>
-    /// Uruchamia msiexec dla pobranego instalatora i kończy bieżący proces aplikacji.
-    /// Zwraca true, gdy msiexec wystartował; przy niepowodzeniu aplikacja kontynuuje pracę.
+    /// Uruchamia msiexec dla pobranego instalatora. Zwraca true, gdy udało się
+    /// zainicjować proces instalatora; o weryfikacji, czy instalacja faktycznie
+    /// wystartowała, decyduje wywołujący (patrz MainViewModel).
     /// </summary>
     public static bool RunInstaller(string msiPath)
     {
         try
         {
             Process.Start(new ProcessStartInfo("msiexec", $"/i \"{msiPath}\" /passive") { UseShellExecute = true });
-            // krótkie opóźnienie, żeby msiexec zdążył wystartować przed zamknięciem aplikacji
-            Thread.Sleep(500);
             return true;
         }
         catch

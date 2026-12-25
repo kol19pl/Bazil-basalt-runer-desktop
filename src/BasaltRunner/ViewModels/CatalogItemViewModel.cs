@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.IO;
 using BasaltRunner.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -68,12 +68,14 @@ public partial class CatalogItemViewModel(CatalogItem item, ModelCatalogService 
 
     [ObservableProperty] private bool _isLoadingFiles;
     [ObservableProperty] private string _status = "";
+    private bool _filesLoaded;
 
     public ObservableCollection<CatalogFileViewModel> Files { get; } = [];
 
     public async Task LoadFilesAsync(CancellationToken ct = default)
     {
-        if (Files.Count > 0 || IsLoadingFiles) return;
+        // cache: nie pobieramy listy ponownie, nawet jeśli repozytorium nie ma plików .basalt
+        if (_filesLoaded || IsLoadingFiles) return;
         IsLoadingFiles = true;
         Status = Localization.Loc.T("FetchingFileList");
         try
@@ -86,6 +88,7 @@ public partial class CatalogItemViewModel(CatalogItem item, ModelCatalogService 
                 Files.Add(vm);
             }
             Status = files.Count == 0 ? Localization.Loc.T("NoBasaltFiles") : "";
+            _filesLoaded = true;
         }
         catch (Exception ex)
         {
@@ -105,6 +108,8 @@ public partial class CatalogItemViewModel(CatalogItem item, ModelCatalogService 
     /// <summary>Język się zmienił — odśwież komunikaty zależne od lokalizacji.</summary>
     public void RaiseLocalizedProperties()
     {
+        OnPropertyChanged(nameof(Description));
+        OnPropertyChanged(nameof(Details));
         RefreshAllStates();
     }
 

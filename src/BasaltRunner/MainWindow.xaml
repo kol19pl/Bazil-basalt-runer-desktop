@@ -373,7 +373,10 @@
                                    HorizontalAlignment="Right" VerticalAlignment="Center"/>
                     </DockPanel>
                 </Border>
-                <wv2:WebView2 x:Name="MonitorView" Grid.Row="1" Source="{Binding MonitorUrl}"/>
+                <!-- WebView2 renderuje się ponad treścią WPF, więc chowamy go, gdy nad monitorem
+     jest nakładka (konfiguracja VS Code / ładowanie modelu) — inaczej prześwituje -->
+<wv2:WebView2 x:Name="MonitorView" Grid.Row="1" Source="{Binding MonitorUrl}"
+              Visibility="{Binding IsMonitorVisible, Converter={x:Static local:BoolToVisibility.Instance}}"/>
             </Grid>
             </Grid>
 
@@ -418,11 +421,13 @@
                                             <TextBlock Text="{Binding Label}" FontWeight="SemiBold"/>
                                         </DockPanel>
                                         <TextBlock Text="{Binding Description}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,1,0,3"/>
+                                        <TextBlock Text="{Binding DisabledNote}" Foreground="#E8A33D" FontSize="11" TextWrapping="Wrap" Margin="0,1,0,3"
+                                                   Visibility="{Binding DisabledNote, Converter={x:Static local:NullToVisibility.Instance}}"/>
 
                                         <!-- combo -->
                                         <ComboBox Visibility="{Binding Kind, Converter={x:Static local:KindToVisibility.Instance}, ConverterParameter=combo}"
                                                   ItemsSource="{Binding OptionLabels}" SelectedItem="{Binding ComboLabel}" Padding="6,4"
-                                                  SelectionChanged="SettingCombo_SelectionChanged" Tag="{Binding}"/>
+                                                  SelectionChanged="SettingCombo_SelectionChanged" Tag="{Binding}" IsEnabled="{Binding IsEnabled}"/>
 
                                         <!-- slider z dwoma polami min/max -->
                                         <Grid Visibility="{Binding Kind, Converter={x:Static local:KindToVisibility.Instance}, ConverterParameter=slider}">
@@ -435,13 +440,13 @@
                                             <Slider Grid.Column="1" Minimum="{Binding Min}" Maximum="{Binding Max}"
                                                     Value="{Binding SliderValue}" IsSnapToTickEnabled="True"
                                                     TickFrequency="{Binding Step}" AutoToolTipPlacement="TopLeft"
-                                                    IsEnabled="{Binding IsEditable}"/>
+                                                    IsEnabled="{Binding IsEnabled}"/>
                                             <TextBlock Grid.Column="2" Text="{Binding Max}" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="6,0,0,0"/>
                                         </Grid>
 
                                         <!-- text -->
                                         <TextBox Visibility="{Binding Kind, Converter={x:Static local:KindToVisibility.Instance}, ConverterParameter=text}"
-                                                 Text="{Binding TextValue}" IsEnabled="{Binding IsEditable}" Padding="6,4"/>
+                                                 Text="{Binding TextValue}" IsEnabled="{Binding IsEnabled}" Padding="6,4"/>
                                     </StackPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

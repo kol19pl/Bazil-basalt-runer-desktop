@@ -1,11 +1,11 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="Bazil-basalt-runer"
            Manufacturer="Bazil"
-           Version="1.0.6"
+           Version="1.0.9"
            UpgradeCode="8f4b1c6e-2a7d-4e9b-9c3f-5d6e7a8b9c0d"
            Scope="perUser"
-           Language="1045"
+           Language="1033"
            Codepage="65001">
 
     <SummaryInformation Description="Bazil-basalt-runer â€” menedĹĽer silnika inferencyjnego Basalt" />

@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -92,6 +92,12 @@ public partial class ModelEntry : CommunityToolkit.Mvvm.ComponentModel.Observabl
     [JsonPropertyName("reasoning-effort")]
     public string? ReasoningEffort { get; set; }
 
+    [JsonPropertyName("thinking-loop-tokens")]
+    public int? ThinkingLoopTokens { get; set; }
+
+    [JsonPropertyName("reasoning-wrap-up")]
+    public string? ReasoningWrapUp { get; set; }
+
     // próbkowanie — null = nie ustawione (silnik używa swoich wartości)
     public double? Temperature { get; set; }
     public double? TopP { get; set; }
@@ -103,6 +109,10 @@ public partial class ModelEntry : CommunityToolkit.Mvvm.ComponentModel.Observabl
 
     [JsonPropertyName("penalty_last_n")]
     public int? PenaltyLastN { get; set; }
+
+    /// <summary>Możliwości modelu (vision, reasoning, maks. kontekst) - ustawiana przy dodawaniu modelu.</summary>
+    [JsonIgnore]
+    public Services.ModelCapabilityInfo? Capabilities { get; set; }
 }
 
 public class BasaltConfig
@@ -111,7 +121,7 @@ public class BasaltConfig
     public int Version { get; set; } = 2;
 
     [JsonPropertyName("models")]
-    public List<ModelEntry> Models { get; set; } = new();
+    public List<EngineModelConfig> Models { get; set; } = new();
 
     [JsonPropertyName("server")]
     public ServerSection Server { get; set; } = new();
@@ -121,6 +131,86 @@ public class ServerSection
 {
     [JsonPropertyName("port")]
     public int Port { get; set; } = 8080;
+
+    /// <summary>Maksymalna liczba modeli jednocześnie załadowanych w pamięci.</summary>
+    [JsonPropertyName("max-loaded-models")]
+    public int MaxLoadedModels { get; set; } = 1;
+}
+
+/// <summary>
+/// Model w konfiguracji silnika (basalt_config.json).
+/// Silnik oczekuje małych liter / snake_case — nazwy kluczy jawne przez JsonPropertyName.
+/// </summary>
+public class EngineModelConfig
+{
+    [JsonPropertyName("model")]
+    public string Path { get; set; } = "";
+
+    [JsonPropertyName("alias")]
+    public string? Alias { get; set; }
+
+    [JsonPropertyName("gpu")]
+    public int? Gpu { get; set; }
+
+    [JsonPropertyName("gpu-mode")]
+    public string? GpuMode { get; set; }
+
+    [JsonPropertyName("kv")]
+    public string? Kv { get; set; }
+
+    [JsonPropertyName("max-context")]
+    public int? MaxContext { get; set; }
+
+    [JsonPropertyName("max-running")]
+    public int? MaxRunning { get; set; }
+
+    [JsonPropertyName("vision")]
+    public string? Vision { get; set; }
+
+    [JsonPropertyName("idle-sleep")]
+    public int? IdleSleep { get; set; }
+
+    [JsonPropertyName("min-free-vram-mib")]
+    public int? MinFreeVramMib { get; set; }
+
+    [JsonPropertyName("kv-pool")]
+    public string? KvPool { get; set; }
+
+    [JsonPropertyName("video-max-tokens")]
+    public int? VideoMaxTokens { get; set; }
+
+    [JsonPropertyName("idle-unload")]
+    public int? IdleUnload { get; set; }
+
+    [JsonPropertyName("grammar")]
+    public string? Grammar { get; set; }
+
+    [JsonPropertyName("reasoning-effort")]
+    public string? ReasoningEffort { get; set; }
+
+    [JsonPropertyName("thinking-loop-tokens")]
+    public int? ThinkingLoopTokens { get; set; }
+
+    [JsonPropertyName("reasoning-wrap-up")]
+    public string? ReasoningWrapUp { get; set; }
+
+    [JsonPropertyName("temperature")]
+    public double? Temperature { get; set; }
+
+    [JsonPropertyName("top_p")]
+    public double? TopP { get; set; }
+
+    [JsonPropertyName("top_k")]
+    public int? TopK { get; set; }
+
+    [JsonPropertyName("min_p")]
+    public double? MinP { get; set; }
+
+    [JsonPropertyName("repetition_penalty")]
+    public double? RepetitionPenalty { get; set; }
+
+    [JsonPropertyName("penalty_last_n")]
+    public int? PenaltyLastN { get; set; }
 }
 
 public class AppSettings
@@ -154,13 +244,22 @@ public class AppSettings
         }
         catch
         {
-            // corrupted settings: fall back to defaults
+            // uszkodzony plik: zachowaj kopię i zacznij od domyślnych,
+            // żeby użytkownik mógł odzyskać konfigurację z settings.json.corrupt
+            try
+            {
+                if (File.Exists(SettingsPath))
+                    File.Copy(SettingsPath, SettingsPath + ".corrupt", overwrite: true);
+            }
+            catch { /* best effort */ }
         }
         return new AppSettings();
     }
 
     public void Save()
     {
+        // katalog ustawień może nie istnieć przy pierwszym uruchomieniu
+        Directory.CreateDirectory(DataDir);
         // atomowy zapis: najpierw plik tymczasowy, potem podmiana
         var tmp = SettingsPath + ".tmp";
         File.WriteAllText(tmp, JsonSerializer.Serialize(this, JsonOptions));
@@ -170,7 +269,10 @@ public class AppSettings
     public static string SettingsPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BasaltRunner", "settings.json");
 
-    public string DataDir => Path.GetDirectoryName(SettingsPath)!;
+    /// <summary>Katalog danych aplikacji (settings.json, engine, config) — dostępny bez instancji.</summary>
+    public static string DataDirSafe() => Path.GetDirectoryName(SettingsPath)!;
+
+    public string DataDir => DataDirSafe();
 
     public string EngineDir => Path.Combine(DataDir, "engine");
 

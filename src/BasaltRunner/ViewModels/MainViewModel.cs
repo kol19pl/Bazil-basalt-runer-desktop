@@ -34,7 +34,11 @@ public partial class MainViewModel : ObservableObject
     private readonly AppUpdateService _appUpdateService = new(SharedHttp);
     private readonly BasaltServerService _server = new();
     private CancellationTokenSource? _cts;
-    private CancellationTokenSource? _downloadCts;
+    /// <summary>CTS pobierania silnika.</summary>
+    private CancellationTokenSource? _engineDownloadCts;
+    /// <summary>CTS pobierania aktualizacji aplikacji — osobny, żeby anulowanie
+    /// jednego pobierania nie kasowało drugiego.</summary>
+    private CancellationTokenSource? _appUpdateDownloadCts;
     private string _modelsDir;
     /// <summary>True gdy proces serwera jest zatrzymywany celowo (wtedy nie otwieramy logów z błędem).</summary>
     private bool _stoppingIntentionally;
@@ -64,7 +68,15 @@ public partial class MainViewModel : ObservableObject
         _settings = AppSettings.Load();
         Localization.Loc.Set(_settings.Language);
         Localization.Loc.Changed += RaiseLocalizedProperties;
-        foreach (var m in _settings.Models) Models.Add(m);
+        // porządki po poprzednich aktualizacjach (pobrane, ale niezainstalowane pliki MSI)
+        AppUpdateService.CleanupStaleDownloads();
+        foreach (var m in _settings.Models)
+        {
+            // Capabilities jest [JsonIgnore] — po odczycie z settings.json jest null.
+            // Bez tego edytor ustawień nie wie, co model obsługuje, i blokada jest pozorna.
+            m.Capabilities = Services.ModelCapabilities.For(m);
+            Models.Add(m);
+        }
         Port = _settings.Port;
         MonitorUrl = $"http://127.0.0.1:{_settings.Port}";
         _modelsDir = string.IsNullOrWhiteSpace(_settings.ModelsDir)
@@ -72,6 +84,9 @@ public partial class MainViewModel : ObservableObject
             : _settings.ModelsDir;
         // stan silnika MUSI być odświeżony przed wyborem domyślnej zakładki
         RefreshEngineState();
+        // ustawienia zapisane przed wprowadzeniem blokad (albo ręcznie edytowany settings.json)
+        // mogą zawierać wartości nieobsługiwane przez model — napraw przy starcie
+        if (Models.Any(ViewModels.ModelSettings.ClampToCapabilities)) Persist();
         // domyślna zakładka: Ustawienia gdy brak silnika, inaczej Pobrane modele (jeśli są) lub Katalog
         SelectedTab = !EngineReady ? 3 : Models.Count > 0 ? 1 : 0;
         // przywróć ostatnio używany model
@@ -85,19 +100,31 @@ public partial class MainViewModel : ObservableObject
         _server.LogReceived += line => AppendLog(line);
         _server.Stopped += () =>
         {
-            // zatrzymanie nieplanowane (proces padł) — pokaż logi, żeby użytkownik zobaczył błąd
-            if (ServerRunning && !_stoppingIntentionally)
+            // zdarzenie pochodzi z wątku procesu (Process.Exited) — marshaling na wątek UI
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher is null || dispatcher.CheckAccess())
             {
-                IsLogPanelOpen = true;
-                HealthText = Localization.Loc.T("ServerCrashed");
+                OnServerStopped();
+                return;
             }
-            else
-            {
-                HealthText = Localization.Loc.T("ServerStopped");
-            }
-            ServerRunning = false;
+            dispatcher.BeginInvoke(OnServerStopped);
         };
-        RefreshEngineState();
+    }
+
+    /// <summary>Obsługa zatrzymania serwera (wywoływana na wątku UI).</summary>
+    private void OnServerStopped()
+    {
+        // zatrzymanie nieplanowane (proces padł) — pokaż logi, żeby użytkownik zobaczył błąd
+        if (ServerRunning && !_stoppingIntentionally)
+        {
+            IsLogPanelOpen = true;
+            HealthText = Localization.Loc.T("ServerCrashed");
+        }
+        else
+        {
+            HealthText = Localization.Loc.T("ServerStopped");
+        }
+        ServerRunning = false;
     }
 
     /// <summary>Język się zmienił — odśwież wszystkie komunikaty zależne od lokalizacji.</summary>
@@ -110,6 +137,8 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(AppVersionText));
         OnPropertyChanged(nameof(AppUpdateNoticeText));
         if (!string.IsNullOrEmpty(RecommendedEngineText)) _ = RefreshRecommendedEngineAsync();
+        // etykiety źródeł silnika są tłumaczone leniwie — odśwież listę w combie
+        OnPropertyChanged(nameof(EngineSources));
         foreach (var item in Catalog) item.RaiseLocalizedProperties();
         foreach (var m in Models) m.RefreshContextInfo();
     }
@@ -137,6 +166,13 @@ public partial class MainViewModel : ObservableObject
     // --- Stan nawigacji ---
 
     public bool IsMonitorTab => SelectedTab == 4 && SelectedCatalogItem is null;
+
+    /// <summary>Nakładka nad monitorem (konfiguracja VS Code / ładowanie modelu) —
+    /// wtedy chowamy WebView2, bo renderuje się ponad treścią WPF.</summary>
+    public bool IsMonitorOverlayOpen => IsVSCodeConfigOpen || IsModelLoading;
+
+    /// <summary>Widoczność WebView2: ukryj, gdy nad monitorem jest nakładka.</summary>
+    public bool IsMonitorVisible => !IsMonitorOverlayOpen;
     public bool IsCatalogTab => SelectedTab == 0 && SelectedCatalogItem is null;
     public bool IsModelsTab => SelectedTab == 1 && SelectedCatalogItem is null;
     public bool IsSettingsTab => SelectedTab == 3 && SelectedCatalogItem is null;
@@ -145,6 +181,16 @@ public partial class MainViewModel : ObservableObject
     public object[] MultiPaneState => [SelectedCatalogItem!, SelectedTab];
 
     partial void OnSelectedTabChanged(int value) => RaiseNavProperties();
+    partial void OnIsVSCodeConfigOpenChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsMonitorOverlayOpen));
+        OnPropertyChanged(nameof(IsMonitorVisible));
+    }
+    partial void OnIsModelLoadingChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsMonitorOverlayOpen));
+        OnPropertyChanged(nameof(IsMonitorVisible));
+    }
     partial void OnSelectedCatalogItemChanged(CatalogItemViewModel? value)
     {
         if (value is not null) _ = value.LoadFilesAsync();
@@ -183,13 +229,29 @@ public partial class MainViewModel : ObservableObject
     // --- Pomocnicze ---
 
     private const int MaxLogLines = 5000;
+    private const int LogFlushInterval = 50;
     private readonly StringBuilder _logBuffer = new();
     private int _logLines;
+    private int _logSinceFlush;
 
     private void AppendLog(string line)
     {
+        // logi wpływają z wątków puli (Process.OutputDataReceived / Exited) —
+        // właściwości Observable są powiązane z UI, więc marshaling na wątek UI
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is null || dispatcher.CheckAccess())
+        {
+            AppendLogCore(line);
+            return;
+        }
+        dispatcher.BeginInvoke(() => AppendLogCore(line));
+    }
+
+    private void AppendLogCore(string line)
+    {
         _logBuffer.Append(line).Append(Environment.NewLine);
         _logLines++;
+        _logSinceFlush++;
         // tniemy rzadko (co 500 linii), żeby nie przycinać przy każdej linii
         if (_logLines > MaxLogLines + 500)
         {
@@ -201,8 +263,15 @@ public partial class MainViewModel : ObservableObject
                 _logBuffer.Append(string.Join('\n', lines[^MaxLogLines..]));
                 _logLines = MaxLogLines;
             }
+            _logSinceFlush = 0;
         }
-        LogText = _logBuffer.ToString();
+        // LogText = _logBuffer.ToString() przy każdej linii kosztował O(n) na linię
+        // (przy intensywnym logu serwera to O(n²)); odświeżamy partiami
+        if (_logSinceFlush >= LogFlushInterval)
+        {
+            LogText = _logBuffer.ToString();
+            _logSinceFlush = 0;
+        }
     }
 
     // --- Panel logów na dole okna ---
@@ -302,7 +371,7 @@ public partial class MainViewModel : ObservableObject
             var psi = new System.Diagnostics.ProcessStartInfo("nvidia-smi", "--query-gpu=name --format=csv,noheader")
             {
                 RedirectStandardOutput = true,
-                RedirectStandardError = true,
+                // bez przekierowania stderr: nieodczytany potok mógłby zablokować proces
                 UseShellExecute = false,
                 CreateNoWindow = true,
             };
@@ -398,6 +467,7 @@ public partial class MainViewModel : ObservableObject
     }
 
     /// <summary>Sprawdza przy starcie, czy jest nowsze wydanie aplikacji (GitHub Releases, MSI).</summary>
+    [RelayCommand]
     public async Task CheckAppUpdateAsync()
     {
         if (IsCheckingAppUpdate) return;
@@ -407,7 +477,12 @@ public partial class MainViewModel : ObservableObject
             var latest = await _appUpdateService.GetLatestAppReleaseAsync();
             if (latest is null) return;
             var current = AppUpdateService.GetInstalledVersion();
-            if (string.IsNullOrEmpty(current) || CompareVersions(latest.TagName, current) <= 0) return;
+            if (string.IsNullOrEmpty(current) || CompareVersions(latest.TagName, current) <= 0)
+            {
+                // ręczne sprawdzenie bez nowej wersji — daj użytkownikowi znać
+                if (!_isStartupAppUpdateCheck) StatusText = Localization.Loc.T("AppUpdateUpToDate");
+                return;
+            }
             AvailableAppUpdate = latest;
         }
         catch (Exception ex)
@@ -418,8 +493,12 @@ public partial class MainViewModel : ObservableObject
         finally
         {
             IsCheckingAppUpdate = false;
+            _isStartupAppUpdateCheck = false;
         }
     }
+
+    /// <summary>True tylko dla pierwszego, startowego sprawdzenia — ręczne nie pokazuje "aktualne" bez powodu.</summary>
+    private bool _isStartupAppUpdateCheck = true;
 
     /// <summary>
     /// Porównuje wersje "1.2.3" (prefiks "v" ignorowany, część buildu po "+hash" odrzucana,
@@ -452,8 +531,8 @@ public partial class MainViewModel : ObservableObject
     {
         if (IsDownloadingAppUpdate || AvailableAppUpdate is null) return;
         IsDownloadingAppUpdate = true;
-        _downloadCts = new CancellationTokenSource();
-        var ct = _downloadCts.Token;
+        _appUpdateDownloadCts = new CancellationTokenSource();
+        var ct = _appUpdateDownloadCts.Token;
         try
         {
             var progress = new Progress<string>(msg => StatusText = msg);
@@ -461,7 +540,10 @@ public partial class MainViewModel : ObservableObject
             StatusText = Localization.Loc.T("AppUpdateReady");
             if (AppUpdateService.RunInstaller(msiPath))
             {
-                // instalator wystartował — zamykamy aplikację, żeby msiexec mógł podmienić pliki
+                // instalator wystartował — zamykamy aplikację, żeby msiexec mógł podmienić pliki.
+                // Krótkie opóźnienie (nie Thread.Sleep — nie blokujemy wątku UI) daje msiexec
+                // czas na start; jeśli proces natychmiast padł, aplikacja kontynuuje pracę.
+                await Task.Delay(1500, CancellationToken.None);
                 Application.Current?.Dispatcher.BeginInvoke(() => Application.Current.Shutdown());
             }
             else
@@ -480,13 +562,13 @@ public partial class MainViewModel : ObservableObject
         finally
         {
             IsDownloadingAppUpdate = false;
-            _downloadCts?.Dispose();
-            _downloadCts = null;
+            _appUpdateDownloadCts?.Dispose();
+            _appUpdateDownloadCts = null;
         }
     }
 
     [RelayCommand]
-    private void CancelDownloadAppUpdate() => _downloadCts?.Cancel();
+    private void CancelDownloadAppUpdate() => _appUpdateDownloadCts?.Cancel();
 
     /// <summary>Wczytuje listę wydań z GitHub (najnowsze pierwsze) z archiwum windows-x64.</summary>
     [RelayCommand]
@@ -524,8 +606,8 @@ public partial class MainViewModel : ObservableObject
             return;
         }
         IsDownloadingEngine = true;
-        _downloadCts = new CancellationTokenSource();
-        var ct = _downloadCts.Token;
+        _engineDownloadCts = new CancellationTokenSource();
+        var ct = _engineDownloadCts.Token;
         try
         {
             var source = SelectedEngineSource ?? EngineSources[0];
@@ -554,6 +636,12 @@ public partial class MainViewModel : ObservableObject
             DownloadProgress = 100;
             // nowa wersja / inne źródło silnika może wymagać odświeżenia zależności Python (uv sync)
             StatusText = Localization.Loc.F("EngineDownloaded", release.TagName) + " " + Localization.Loc.T("EngineSyncRequired");
+            // synchronizuj zależności od razu po pobraniu i pokaż użytkownikowi wynik
+            var (syncOk, syncMsg) = await RunEngineUvSyncAsync();
+            StatusText = syncOk
+                ? Localization.Loc.F("EngineDownloaded", release.TagName)
+                : syncMsg;
+            ShowEngineDownloadResult(release.TagName, syncOk, syncMsg);
         }
         catch (OperationCanceledException)
         {
@@ -567,13 +655,24 @@ public partial class MainViewModel : ObservableObject
         finally
         {
             IsDownloadingEngine = false;
-            _downloadCts?.Dispose();
-            _downloadCts = null;
+            _engineDownloadCts?.Dispose();
+            _engineDownloadCts = null;
         }
     }
 
     [RelayCommand]
-    private void CancelDownloadEngine() => _downloadCts?.Cancel();
+    private void CancelDownloadEngine() => _engineDownloadCts?.Cancel();
+
+    /// <summary>Okno powiadomienia po zakończeniu pobierania silnika wraz z wynikiem uv sync.</summary>
+    private static void ShowEngineDownloadResult(string tag, bool syncOk, string syncMsg)
+    {
+        var msg = Localization.Loc.F("EngineDownloadDoneMsg", tag) + Environment.NewLine + Environment.NewLine + syncMsg;
+        MessageBox.Show(
+            msg,
+            Localization.Loc.T(syncOk ? "EngineDownloadDoneTitle" : "EngineDownloadDoneWarnTitle"),
+            MessageBoxButton.OK,
+            syncOk ? MessageBoxImage.Information : MessageBoxImage.Warning);
+    }
 
     // --- Katalog / modele ---
 
@@ -587,12 +686,14 @@ public partial class MainViewModel : ObservableObject
         {
             // maks. kontekst modelu — z opisu katalogu (np. "Kontekst 262K tokenów")
             var supported = ParseContextFromDescription(file.Parent.Item.Details);
-            Models.Add(new ModelEntry
+            var entry = new ModelEntry
             {
                 Path = dest,
                 Alias = Path.GetFileNameWithoutExtension(file.Name),
                 MaxContextSupported = supported,
-            });
+            };
+            entry.Capabilities = Services.ModelCapabilities.For(entry, file.Parent.RepoId);
+            Models.Add(entry);
             Persist();
         }
     }
@@ -611,7 +712,10 @@ public partial class MainViewModel : ObservableObject
         if (string.IsNullOrEmpty(description)) return null;
         var m = System.Text.RegularExpressions.Regex.Match(description, @"(\d+(?:[.,]\d+)?)\s*[KkMm]");
         if (!m.Success) return null;
-        if (!double.TryParse(m.Groups[1].Value, NumberStyles.Number, CultureInfo.InvariantCulture, out var n)) return null;
+        // przecinek jako separator dziesiętny (np. "1,5K") — zamiana na kropkę,
+        // bo NumberStyles.Number w kulturze invariant traktowałby go jako separator tysięcy
+        var numText = m.Groups[1].Value.Replace(',', '.');
+        if (!double.TryParse(numText, NumberStyles.Float, CultureInfo.InvariantCulture, out var n)) return null;
         var unit = description[m.Index + m.Length - 1];
         var tokens = unit is 'K' or 'k' ? n * 1024 : n * 1024 * 1024;
         return tokens > int.MaxValue ? null : (int)tokens;
@@ -633,7 +737,9 @@ public partial class MainViewModel : ObservableObject
         };
         if (dlg.ShowDialog() != true) return;
         var path = dlg.FileName;
-        Models.Add(new ModelEntry { Path = path, Alias = Path.GetFileNameWithoutExtension(path) });
+        var entry = new ModelEntry { Path = path, Alias = Path.GetFileNameWithoutExtension(path) };
+        entry.Capabilities = Services.ModelCapabilities.For(entry);
+        Models.Add(entry);
         Persist();
     }
 
@@ -768,7 +874,7 @@ public partial class MainViewModel : ObservableObject
                 if (full.StartsWith(engineFull + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                     rel = Path.GetRelativePath(engineFull, full);
             }
-            config.Models.Add(new ModelEntry
+            config.Models.Add(new EngineModelConfig
             {
                 Path = rel.Replace('\\', '/'),
                 Alias = string.IsNullOrWhiteSpace(m.Alias) ? Path.GetFileNameWithoutExtension(m.Path) : m.Alias,
@@ -780,7 +886,13 @@ public partial class MainViewModel : ObservableObject
                 Vision = m.Vision,
                 IdleSleep = m.IdleSleep,
                 MinFreeVramMib = m.MinFreeVramMib,
+                KvPool = m.KvPool,
+                VideoMaxTokens = m.VideoMaxTokens,
+                IdleUnload = m.IdleUnload,
+                Grammar = m.Grammar,
                 ReasoningEffort = m.ReasoningEffort,
+                ThinkingLoopTokens = m.ThinkingLoopTokens,
+                ReasoningWrapUp = m.ReasoningWrapUp,
                 Temperature = m.Temperature,
                 TopP = m.TopP,
                 TopK = m.TopK,
@@ -849,8 +961,13 @@ public partial class MainViewModel : ObservableObject
         {
             WriteConfig();
             // zależności Python (uv) muszą się zgadzać z wersją silnika — synchronizujemy przed startem
-            if (!await RunEngineUvSyncAsync()) return;
-            _server.Start(_settings.BasaltExe, _settings.EngineDir, _settings.ConfigPath, Port);
+            var (syncOk, syncMsg) = await RunEngineUvSyncAsync();
+            if (!syncOk)
+            {
+                StatusText = syncMsg;
+                return;
+            }
+            _server.Start(_settings.BasaltExe, _settings.EngineDir, _settings.ConfigPath);
             ServerRunning = true;
             HealthText = Localization.Loc.T("ServerStarting");
             StatusText = Localization.Loc.T("StartingServer");
@@ -873,12 +990,13 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>
     /// Uruchamia „uv sync" w katalogu silnika, aby zależności Python odpowiadały zainstalowanej wersji.
-    /// Zwraca false, gdy synchronizacja nie może zostać wykonana (brak uv / błąd) — serwer wtedy nie startuje.
+    /// Zwraca (true, komunikat) przy sukcesie/pominięciu lub (false, komunikat błędu) —
+    /// przy błędzie serwer wtedy nie startuje.
     /// </summary>
-    private async Task<bool> RunEngineUvSyncAsync()
+    private async Task<(bool Success, string Message)> RunEngineUvSyncAsync()
     {
         var engineDir = _settings.EngineDir;
-        if (!Directory.Exists(engineDir)) return true;
+        if (!Directory.Exists(engineDir)) return (true, Localization.Loc.T("EngineSyncSkipped"));
 
         // synchronizacja jest droga (może trwać długo) — wykonujemy ją tylko przy zmianie wersji silnika
         var syncMarker = Path.Combine(engineDir, ".uv-synced-version");
@@ -887,7 +1005,7 @@ public partial class MainViewModel : ObservableObject
             try
             {
                 if (string.Equals(File.ReadAllText(syncMarker).Trim(), _settings.EngineVersion, StringComparison.Ordinal))
-                    return true;
+                    return (true, Localization.Loc.T("EngineSyncAlreadyDone"));
             }
             catch { /* odczyt znacznika nie może blokować startu */ }
         }
@@ -915,10 +1033,7 @@ public partial class MainViewModel : ObservableObject
         }
 
         if (uv is null)
-        {
-            StatusText = Localization.Loc.T("UvNotFound");
-            return false;
-        }
+            return (false, Localization.Loc.T("UvNotFound"));
 
         StatusText = Localization.Loc.T("EngineSyncRunning");
         try
@@ -933,38 +1048,44 @@ public partial class MainViewModel : ObservableObject
             };
             using var proc = Process.Start(psi);
             if (proc is null)
-            {
-                StatusText = Localization.Loc.T("ProcessStartFailed");
-                return false;
-            }
+                return (false, Localization.Loc.T("ProcessStartFailed"));
             proc.OutputDataReceived += (_, e) => { if (e.Data != null) AppendLog(e.Data); };
             proc.ErrorDataReceived += (_, e) => { if (e.Data != null) AppendLog(e.Data); };
             proc.BeginOutputReadLine();
             proc.BeginErrorReadLine();
-            await proc.WaitForExitAsync();
-            if (proc.ExitCode != 0)
+            // uv sync może trwać długo (pobieranie zależności), ale zawieszony proces
+            // nie może blokować aplikacji na zawsze — limit 15 minut
+            using var syncTimeout = new CancellationTokenSource(TimeSpan.FromMinutes(15));
+            try
             {
-                StatusText = Localization.Loc.F("EngineSyncFailed", proc.ExitCode, engineDir);
-                return false;
+                await proc.WaitForExitAsync(syncTimeout.Token);
             }
+            catch (OperationCanceledException)
+            {
+                try { proc.Kill(entireProcessTree: true); } catch { /* może już nie żyć */ }
+                return (false, Localization.Loc.T("EngineSyncTimeout"));
+            }
+            if (proc.ExitCode != 0)
+                return (false, Localization.Loc.F("EngineSyncFailed", proc.ExitCode, engineDir));
             // znacznik: zależności są zsynchronizowane dla tej wersji silnika
             try { File.WriteAllText(syncMarker, _settings.EngineVersion); } catch { /* best effort */ }
+            return (true, Localization.Loc.T("EngineSyncOk"));
         }
         catch (Exception ex)
         {
-            StatusText = Localization.Loc.F("EngineSyncFailed", -1, engineDir) + $" ({ex.Message})";
-            return false;
+            return (false, Localization.Loc.F("EngineSyncFailed", -1, engineDir) + $" ({ex.Message})");
         }
-        return true;
     }
 
     private async Task PollHealthAsync(CancellationToken ct)
     {
         // czekaj aż serwer zgłosi zakończone ładowanie (loaded && !loading),
         // bo sam serwer odpowiada już zanim model skończy się ładować.
-        // limit 30 min; jeśli serwer raportuje aktywne ładowanie, licznik się nie zużywa
+        // łączny limit 30 min niezależnie od stanu ładowania — serwer utknął w "loading",
+        // to też jest błąd i użytkownik musi dostać komunikat timeoutu
         const int maxAttempts = 900;
         int attempts = 0;
+        var started = DateTime.UtcNow;
         while (!ct.IsCancellationRequested && ServerRunning)
         {
             var health = await BasaltServerService.CheckHealthAsync(Port, ct);
@@ -982,13 +1103,13 @@ public partial class MainViewModel : ObservableObject
                 }
                 HealthText = Localization.Loc.T("ServerLoading");
                 StatusText = Localization.Loc.T("LoadingModel");
-                attempts = 0; // serwer żyje i ładuje model — nie zliczamy timeoutu
             }
             else
             {
                 attempts++;
             }
-            if (attempts >= maxAttempts) break;
+            // limit: 900 nieudanych odczytów LUB 30 minut łącznego czekania
+            if (attempts >= maxAttempts || DateTime.UtcNow - started > TimeSpan.FromMinutes(30)) break;
             try
             {
                 await Task.Delay(2000, ct);
@@ -1083,9 +1204,14 @@ public partial class MainViewModel : ObservableObject
     public void Shutdown()
     {
         try { _cts?.Cancel(); } catch { }
-        try { _downloadCts?.Cancel(); } catch { }
+        try { _engineDownloadCts?.Cancel(); } catch { }
+        try { _appUpdateDownloadCts?.Cancel(); } catch { }
         _stoppingIntentionally = true;
-        _server.Stop();
+        // _server.Stop() może czekać do 7 s na zakończenie procesu — nie blokujemy
+        // wątku UI dłużej niż 3 s, żeby okno nie "zamierało" przy zamykaniu
+        var stopTask = Task.Run(() => _server.Stop());
+        try { stopTask.Wait(TimeSpan.FromSeconds(3)); }
+        catch { /* proces może już nie odpowiadać — kill nastąpi przy zamykaniu sesji */ }
         Persist();
     }
 }

@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Net.Http;
@@ -18,24 +18,47 @@ public record EngineSource(string Repo, string Label, string Description)
 public class EngineService(HttpClient http)
 {
     /// <summary>Dostępne źródła silnika — kolejność = kolejność na liście w UI (etykiety tłumaczone w locie).</summary>
-    public static EngineSource[] Sources =>
+    // repozytoria ustalone raz; etykiety/opisy tłumaczone leniwie, żeby zmiana języka
+    // w UI od razu przekładała się na wyświetlane nazwy (rekordy są immutowalne)
+    private static readonly (string Repo, string LabelKey, string DescKey)[] SourceDefs =
     [
-        new("dunkman/Basalt-Ampere", Localization.Loc.T("SrcAmpereLabel"), Localization.Loc.T("SrcAmpereDesc")),
-        new("KurrynDev13/Basalt-Ada", Localization.Loc.T("SrcAdaLabel"), Localization.Loc.T("SrcAdaDesc")),
-        new("jesdga95/basalt", Localization.Loc.T("SrcGeneralLabel"), Localization.Loc.T("SrcGeneralDesc")),
+        ("dunkman/Basalt-Ampere", "SrcAmpereLabel", "SrcAmpereDesc"),
+        ("KurrynDev13/Basalt-Ada", "SrcAdaLabel", "SrcAdaDesc"),
+        ("jesdga95/basalt", "SrcGeneralLabel", "SrcGeneralDesc"),
     ];
+
+    private static EngineSource[]? _cachedSources;
+    private static string _cachedLang = "";
+
+    public static EngineSource[] Sources
+    {
+        get
+        {
+            // cache per język: te same instancje w obrębie języka (referencje w UI
+            // jak SelectedEngineSource pozostają ważne), odświeżane przy zmianie języka
+            var lang = Localization.Loc.Lang;
+            if (_cachedSources is null || _cachedLang != lang)
+            {
+                _cachedSources =
+                [
+                    ..SourceDefs.Select(d => new EngineSource(d.Repo, Localization.Loc.T(d.LabelKey), Localization.Loc.T(d.DescKey))),
+                ];
+                _cachedLang = lang;
+            }
+            return _cachedSources;
+        }
+    }
 
     public async Task<ReleaseInfo?> GetLatestWindowsReleaseAsync(string repo, CancellationToken ct = default)
     {
-        var release = await http.GetFromJsonAsync<JsonElement>($"https://api.github.com/repos/{repo}/releases/latest", cancellationToken: ct);
+        var release = await GetJsonAsync<JsonElement>($"https://api.github.com/repos/{repo}/releases/latest", ct);
         return ToReleaseInfo(release);
     }
 
     /// <summary>Zwraca wszystkie wydania (od najnowszych) posiadające archiwum windows-x64.</summary>
     public async Task<List<ReleaseInfo>> GetWindowsReleasesAsync(string repo, CancellationToken ct = default)
     {
-        var releases = await http.GetFromJsonAsync<List<JsonElement>>(
-            $"https://api.github.com/repos/{repo}/releases?per_page=30", cancellationToken: ct) ?? [];
+        var releases = await GetJsonAsync<List<JsonElement>>($"https://api.github.com/repos/{repo}/releases?per_page=30", ct) ?? [];
         var result = new List<ReleaseInfo>();
         foreach (var r in releases)
         {
@@ -45,9 +68,20 @@ public class EngineService(HttpClient http)
         return result;
     }
 
+    /// <summary>Żądanie do GitHub API z czytelnym komunikatem przy błędzie (np. rate limit 403/429).</summary>
+    private async Task<T> GetJsonAsync<T>(string url, CancellationToken ct)
+    {
+        using var resp = await http.GetAsync(url, ct);
+        if (!resp.IsSuccessStatusCode)
+            throw new HttpRequestException(Localization.Loc.F("GitHubApiError", (int)resp.StatusCode, url));
+        return await resp.Content.ReadFromJsonAsync<T>(cancellationToken: ct)
+            ?? throw new HttpRequestException(Localization.Loc.T("GitHubApiErrorEmpty"));
+    }
+
     private static ReleaseInfo? ToReleaseInfo(JsonElement release)
     {
-        var tag = release.GetProperty("tag_name").GetString()!;
+        if (!release.TryGetProperty("tag_name", out var tagEl)) return null;
+        var tag = tagEl.GetString() ?? "";
         JsonElement? asset = null;
         foreach (var a in release.GetProperty("assets").EnumerateArray())
         {
@@ -71,7 +105,9 @@ public class EngineService(HttpClient http)
         // pobieramy i rozpakowujemy do katalogu tymczasowego; istniejącą instalację
         // podmieniamy dopiero po pełnym sukcesie (bezpieczny powrót przy błędzie)
         var stagingDir = targetDir + ".new-" + Guid.NewGuid().ToString("N")[..8];
-        var zipPath = Path.Combine(Path.GetTempPath(), $"basalt-{release.TagName}.zip");
+        // tag z GitHuba trafia do nazwy pliku — sanityzacja znaków niedozwolonych na dysku
+        var safeTag = string.Join('_', release.TagName.Split(Path.GetInvalidFileNameChars()));
+        var zipPath = Path.Combine(Path.GetTempPath(), $"basalt-{safeTag}.zip");
         try
         {
             Directory.CreateDirectory(stagingDir);

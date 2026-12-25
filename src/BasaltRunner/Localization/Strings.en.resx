@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <root>
   <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
   <resheader name="version"><value>2.0</value></resheader>
@@ -165,6 +165,7 @@
   <data name="SetPathDesc" xml:space="preserve"><value>Path to the .basalt file (change by adding a new model).</value></data>
   <data name="SetMaxContextLabel" xml:space="preserve"><value>Max context (tokens)</value></data>
   <data name="SetMaxContextDesc" xml:space="preserve"><value>Context limit. Maximum depends on the model (e.g. 262144 or 1048576).</value></data>
+  <data name="SetMaxContextDescMax" xml:space="preserve"><value>Context limit. This model supports at most {0:N0} tokens.</value></data>
   <data name="SetMaxRunningLabel" xml:space="preserve"><value>Max parallel requests</value></data>
   <data name="SetMaxRunningDesc" xml:space="preserve"><value>How many requests the model handles simultaneously.</value></data>
 
@@ -190,6 +191,7 @@
   <data name="OptKvFp16" xml:space="preserve"><value>fp16 (highest quality)</value></data>
   <data name="OptKvK8v4" xml:space="preserve"><value>k8v4 (long context)</value></data>
   <data name="OptKvZha" xml:space="preserve"><value>zha (experimental)</value></data>
+  <data name="OptKvNvfp4" xml:space="preserve"><value>nvfp4 (Blackwell)</value></data>
   <data name="SetKvPoolLabel" xml:space="preserve"><value>KV pool</value></data>
   <data name="SetKvPoolDesc" xml:space="preserve"><value>KV pool size (advanced). Empty = managed by the engine.</value></data>
 
@@ -208,6 +210,13 @@
   <data name="SetIdleUnloadDesc" xml:space="preserve"><value>0 = never unload. Untouched slider = engine value.</value></data>
   <data name="SetReasoningLabel" xml:space="preserve"><value>Reasoning level</value></data>
   <data name="SetReasoningDesc" xml:space="preserve"><value>Default model thinking level (if the template supports it).</value></data>
+  <data name="SetThinkingLoopLabel" xml:space="preserve"><value>Thinking loop tokens</value></data>
+  <data name="SetThinkingLoopDesc" xml:space="preserve"><value>Maximum tokens per reasoning loop step (0 = engine default).</value></data>
+  <data name="SetReasoningWrapUpLabel" xml:space="preserve"><value>Reasoning wrap-up</value></data>
+  <data name="SetReasoningWrapUpDesc" xml:space="preserve"><value>model = ends thinking on its own; forced = force wrap-up (empty = engine default).</value></data>
+  <data name="OptReasoningWrapUpDefault" xml:space="preserve"><value>Default (from template)</value></data>
+  <data name="OptReasoningWrapUpModel" xml:space="preserve"><value>model — ends thinking on its own</value></data>
+  <data name="OptReasoningWrapUpForced" xml:space="preserve"><value>forced — force wrap-up</value></data>
   <data name="OptReasoningDefault" xml:space="preserve"><value>Default (from template)</value></data>
   <data name="OptReasoningNone" xml:space="preserve"><value>none — no thinking</value></data>
   <data name="SetGrammarLabel" xml:space="preserve"><value>Grammar</value></data>
@@ -260,9 +269,21 @@
   <data name="DownloadingAppUpdate" xml:space="preserve"><value>Downloading application update: {0}% ({1} MB)</value></data>
   <data name="AppUpdateReady" xml:space="preserve"><value>Starting the update installer...</value></data>
   <data name="AppUpdateCheckFailed" xml:space="preserve"><value>Failed to check for application updates: {0}</value></data>
+  <data name="AppUpdateUpToDate" xml:space="preserve"><value>You have the latest application version installed.</value></data>
   <data name="EngineUpdateCheckFailed" xml:space="preserve"><value>Failed to check for engine updates: {0}</value></data>
   <data name="EngineSyncRequired" xml:space="preserve"><value>The engine was updated or a different source was installed — "uv sync" will run before starting the server to install the required packages.</value></data>
   <data name="EngineSyncRunning" xml:space="preserve"><value>Running "uv sync" in the engine directory (installing dependencies)...</value></data>
   <data name="EngineSyncFailed" xml:space="preserve"><value>"uv sync" failed (exit code {0}). Run "uv sync" manually in: {1}</value></data>
   <data name="UvNotFound" xml:space="preserve"><value>"uv" was not found in PATH. Install uv (e.g. "winget install astral-sh.uv") and run "uv sync" in the engine directory.</value></data>
+<data name="SettingNotSupportedByModel" xml:space="preserve"><value>This model does not support this option.</value></data>
+<data name="EngineSyncTimeout" xml:space="preserve"><value>"uv sync" exceeded the 15-minute limit and was stopped. Check your internet connection and try again.</value></data>
+<data name="UnexpectedError" xml:space="preserve"><value>An unexpected error occurred: {0}. Details were saved to crash.log in the application data folder.</value></data>
+<data name="GitHubApiError" xml:space="preserve"><value>GitHub API error (HTTP {0}) while querying: {1}</value></data>
+<data name="GitHubApiErrorEmpty" xml:space="preserve"><value>GitHub API returned an empty response.</value></data>
+<data name="EngineDownloadDoneTitle" xml:space="preserve"><value>Engine download completed</value></data>
+<data name="EngineDownloadDoneWarnTitle" xml:space="preserve"><value>Engine download completed with warnings</value></data>
+<data name="EngineDownloadDoneMsg" xml:space="preserve"><value>Engine {0} has been downloaded and installed.</value></data>
+<data name="EngineSyncOk" xml:space="preserve"><value>Python dependencies (uv sync) synchronized successfully.</value></data>
+<data name="EngineSyncSkipped" xml:space="preserve"><value>Engine directory does not exist — synchronization skipped.</value></data>
+<data name="EngineSyncAlreadyDone" xml:space="preserve"><value>Python dependencies are already synchronized for this engine version.</value></data>
 </root>

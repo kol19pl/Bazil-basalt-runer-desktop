@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -7,7 +7,12 @@ namespace BasaltRunner.Services;
 
 public record CatalogFile(string FileName, long Size);
 
-public record CatalogItem(string RepoId, string Title, string Description, string Details);
+public record CatalogItem(string RepoId, string Title, string DescriptionKey, string DetailsKey)
+{
+    /// <summary>Opis tłumaczony leniwie — zmiana języka od razu odświeża widok.</summary>
+    public string Description => Localization.Loc.T(DescriptionKey);
+    public string Details => Localization.Loc.T(DetailsKey);
+}
 
 public class ModelCatalogService(HttpClient http)
 {
@@ -15,27 +20,27 @@ public class ModelCatalogService(HttpClient http)
     public static CatalogItem[] Catalog =>
     [
         new("jesdga/Qwen4-35B-A3B-Basalt", "Qwen4-35B-A3B",
-            Localization.Loc.T("CatQwen4Desc"), Localization.Loc.T("CatQwen4Details")),
+            "CatQwen4Desc", "CatQwen4Details"),
         new("jesdga/Qwen3.8-Flash-Next-Basalt", "Qwen3.8-Flash-Next",
-            Localization.Loc.T("CatQwen38FlashDesc"), Localization.Loc.T("CatQwen38FlashDetails")),
+            "CatQwen38FlashDesc", "CatQwen38FlashDetails"),
         new("jesdga/Qwen3.8-27B-Basalt", "Qwen3.8-27B",
-            Localization.Loc.T("CatQwen3827BDesc"), Localization.Loc.T("CatQwen3827BDetails")),
+            "CatQwen3827BDesc", "CatQwen3827BDetails"),
         new("jesdga/Qwen3.6-35B-A3B-Basalt", "Qwen3.6-35B-A3B",
-            Localization.Loc.T("CatQwen36Desc"), Localization.Loc.T("CatQwen36Details")),
+            "CatQwen36Desc", "CatQwen36Details"),
         new("jesdga/DeepSeek-V4.1-Flash-1017-Basalt", "DeepSeek-V4.1-Flash",
-            Localization.Loc.T("CatDeepSeekDesc"), Localization.Loc.T("CatDeepSeekDetails")),
+            "CatDeepSeekDesc", "CatDeepSeekDetails"),
         new("jesdga/Hy4-flash-Basalt", "Hy4-flash",
-            Localization.Loc.T("CatHy4Desc"), Localization.Loc.T("CatHy4Details")),
+            "CatHy4Desc", "CatHy4Details"),
         new("jesdga/Inkling-2-Mini-Basalt", "Inkling 2 Mini",
-            Localization.Loc.T("CatInklingDesc"), Localization.Loc.T("CatInklingDetails")),
+            "CatInklingDesc", "CatInklingDetails"),
         new("jesdga/Gemma-4-Basalt", "Gemma 4",
-            Localization.Loc.T("CatGemmaDesc"), Localization.Loc.T("CatGemmaDetails")),
+            "CatGemmaDesc", "CatGemmaDetails"),
         new("jesdga/Mistral-5-Nano-Basalt", "Mistral 5 Nano",
-            Localization.Loc.T("CatMistralDesc"), Localization.Loc.T("CatMistralDetails")),
+            "CatMistralDesc", "CatMistralDetails"),
         new("jesdga/Muse-Glimmer-1.5-Basalt", "Muse Glimmer 1.5",
-            Localization.Loc.T("CatMuseDesc"), Localization.Loc.T("CatMuseDetails")),
+            "CatMuseDesc", "CatMuseDetails"),
         new("florian862-art/ERNIE-5.5-Flash-Preview-Basalt", "ERNIE-5.5-Flash",
-            Localization.Loc.T("CatErnieDesc"), Localization.Loc.T("CatErnieDetails")),
+            "CatErnieDesc", "CatErnieDetails"),
     ];
 
     public async Task<List<CatalogFile>> GetBasaltFilesAsync(string repoId, CancellationToken ct = default)
@@ -61,7 +66,9 @@ public class ModelCatalogService(HttpClient http)
         IProgress<(double pct, string speedText)> progress, CancellationToken ct = default)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(destPath)!);
-        var url = $"https://huggingface.co/{repoId}/resolve/main/{Uri.EscapeDataString(file.FileName)}";
+        // escapuj każdy segment ścieżki osobno — EscapeDataString zamieniłby "/" na "%2F"
+        var encodedPath = string.Join('/', file.FileName.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(Uri.EscapeDataString));
+        var url = $"https://huggingface.co/{repoId}/resolve/main/{encodedPath}";
 
         // osobny klient bez limitu czasu — pliki są wielogigabajtowe
         using var download = new HttpClient(new SocketsHttpHandler
@@ -80,13 +87,20 @@ public class ModelCatalogService(HttpClient http)
         if (File.Exists(tmpPath))
         {
             var partLen = new FileInfo(tmpPath).Length;
-            using var probe = new HttpRequestMessage(HttpMethod.Get, url);
-            probe.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(partLen, null);
-            using var probeResp = await download.SendAsync(probe, HttpCompletionOption.ResponseHeadersRead, ct);
-            if (probeResp.StatusCode == System.Net.HttpStatusCode.PartialContent)
-                resumeFrom = partLen;
-            else if (probeResp.StatusCode == System.Net.HttpStatusCode.OK)
-                resumeFrom = 0; // serwer nie wspiera Range — pobieramy od nowa
+            try
+            {
+                using var probe = new HttpRequestMessage(HttpMethod.Get, url);
+                probe.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(partLen, null);
+                using var probeResp = await download.SendAsync(probe, HttpCompletionOption.ResponseHeadersRead, ct);
+                if (probeResp.StatusCode == System.Net.HttpStatusCode.PartialContent)
+                    resumeFrom = partLen;
+                // 200 lub inna odpowiedź: serwer nie wspiera Range — pobieramy od nowa
+            }
+            catch
+            {
+                // błąd sieci przy sondzie wznowienia nie może przerywać pobierania — start od nowa
+                resumeFrom = 0;
+            }
         }
 
         using var req = new HttpRequestMessage(HttpMethod.Get, url);

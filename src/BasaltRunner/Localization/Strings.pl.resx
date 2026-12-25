@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <root>
   <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
   <resheader name="version"><value>2.0</value></resheader>
@@ -165,6 +165,7 @@
   <data name="SetPathDesc" xml:space="preserve"><value>Ścieżka do pliku .basalt (zmień przez dodanie nowego modelu).</value></data>
   <data name="SetMaxContextLabel" xml:space="preserve"><value>Maksymalny kontekst (tokeny)</value></data>
   <data name="SetMaxContextDesc" xml:space="preserve"><value>Limit kontekstu. Maksimum zależy od modelu (np. 262144 lub 1048576).</value></data>
+  <data name="SetMaxContextDescMax" xml:space="preserve"><value>Limit kontekstu. Ten model obsługuje maksymalnie {0:N0} tokenów.</value></data>
   <data name="SetMaxRunningLabel" xml:space="preserve"><value>Maks. równoległych żądań</value></data>
   <data name="SetMaxRunningDesc" xml:space="preserve"><value>Ile żądań model obsługuje jednocześnie.</value></data>
 
@@ -190,6 +191,7 @@
   <data name="OptKvFp16" xml:space="preserve"><value>fp16 (najwyższa jakość)</value></data>
   <data name="OptKvK8v4" xml:space="preserve"><value>k8v4 (długi kontekst)</value></data>
   <data name="OptKvZha" xml:space="preserve"><value>zha (eksperymentalne)</value></data>
+  <data name="OptKvNvfp4" xml:space="preserve"><value>nvfp4 (Blackwell)</value></data>
   <data name="SetKvPoolLabel" xml:space="preserve"><value>Pula KV</value></data>
   <data name="SetKvPoolDesc" xml:space="preserve"><value>Rozmiar puli KV (zaawansowane). Puste = zarządzana przez silnik.</value></data>
 
@@ -208,6 +210,13 @@
   <data name="SetIdleUnloadDesc" xml:space="preserve"><value>0 = nigdy nie wyładowuj. Suwak nietknięty = wartość silnika.</value></data>
   <data name="SetReasoningLabel" xml:space="preserve"><value>Poziom rozumowania</value></data>
   <data name="SetReasoningDesc" xml:space="preserve"><value>Domyślny poziom myślenia modelu (jeśli template go wspiera).</value></data>
+  <data name="SetThinkingLoopLabel" xml:space="preserve"><value>Tokeny pętli myślenia</value></data>
+  <data name="SetThinkingLoopDesc" xml:space="preserve"><value>Maksymalna liczba tokenów na krok pętli rozumowania (0 = wartość silnika).</value></data>
+  <data name="SetReasoningWrapUpLabel" xml:space="preserve"><value>Zakończenie rozumowania</value></data>
+  <data name="SetReasoningWrapUpDesc" xml:space="preserve"><value>model = kończy myślenie sam; forced = wymuś zakończenie (puste = wartość silnika).</value></data>
+  <data name="OptReasoningWrapUpDefault" xml:space="preserve"><value>Domyślne (z szablonu)</value></data>
+  <data name="OptReasoningWrapUpModel" xml:space="preserve"><value>model — sam kończy myślenie</value></data>
+  <data name="OptReasoningWrapUpForced" xml:space="preserve"><value>forced — wymuś zakończenie</value></data>
   <data name="OptReasoningDefault" xml:space="preserve"><value>Domyślny (z szablonu)</value></data>
   <data name="OptReasoningNone" xml:space="preserve"><value>none — bez myślenia</value></data>
   <data name="SetGrammarLabel" xml:space="preserve"><value>Gramatyka</value></data>
@@ -260,9 +269,21 @@
   <data name="DownloadingAppUpdate" xml:space="preserve"><value>Pobieranie aktualizacji aplikacji: {0}% ({1} MB)</value></data>
   <data name="AppUpdateReady" xml:space="preserve"><value>Uruchamianie instalatora aktualizacji...</value></data>
   <data name="AppUpdateCheckFailed" xml:space="preserve"><value>Nie udało się sprawdzić aktualizacji aplikacji: {0}</value></data>
+  <data name="AppUpdateUpToDate" xml:space="preserve"><value>Masz zainstalowaną najnowszą wersję aplikacji.</value></data>
   <data name="EngineUpdateCheckFailed" xml:space="preserve"><value>Nie udało się sprawdzić aktualizacji silnika: {0}</value></data>
   <data name="EngineSyncRequired" xml:space="preserve"><value>Silnik został zaktualizowany lub zmieniono źródło — przed uruchomieniem serwera wykonano „uv sync”, aby zainstalować wymagane pakiety.</value></data>
   <data name="EngineSyncRunning" xml:space="preserve"><value>Wykonywanie „uv sync” w katalogu silnika (instalowanie zależności)...</value></data>
   <data name="EngineSyncFailed" xml:space="preserve"><value>„uv sync” nie powiódł się (kod {0}). Uruchom „uv sync” ręcznie w katalogu: {1}</value></data>
   <data name="UvNotFound" xml:space="preserve"><value>Nie znaleziono narzędzia „uv” w PATH. Zainstaluj uv (np. „winget install astral-sh.uv”) i wykonaj „uv sync” w katalogu silnika.</value></data>
+<data name="SettingNotSupportedByModel" xml:space="preserve"><value>Ten model nie obsługuje tej opcji.</value></data>
+<data name="EngineSyncTimeout" xml:space="preserve"><value>„uv sync” przekroczył limit 15 minut i został zatrzymany. Sprawdź połączenie z internetem i spróbuj ponownie.</value></data>
+<data name="UnexpectedError" xml:space="preserve"><value>Wystąpił nieoczekiwany błąd: {0}. Szczegóły zapisano w crash.log w katalogu danych aplikacji.</value></data>
+<data name="GitHubApiError" xml:space="preserve"><value>Błąd GitHub API (HTTP {0}) podczas odpytywania: {1}</value></data>
+<data name="GitHubApiErrorEmpty" xml:space="preserve"><value>GitHub API zwrócił pustą odpowiedź.</value></data>
+<data name="EngineDownloadDoneTitle" xml:space="preserve"><value>Pobieranie silnika zakończone</value></data>
+<data name="EngineDownloadDoneWarnTitle" xml:space="preserve"><value>Pobieranie silnika zakończone z ostrzeżeniem</value></data>
+<data name="EngineDownloadDoneMsg" xml:space="preserve"><value>Silnik {0} został pobrany i zainstalowany.</value></data>
+<data name="EngineSyncOk" xml:space="preserve"><value>Zależności Python (uv sync) zsynchronizowane pomyślnie.</value></data>
+<data name="EngineSyncSkipped" xml:space="preserve"><value>Katalog silnika nie istnieje — synchronizacja pominięta.</value></data>
+<data name="EngineSyncAlreadyDone" xml:space="preserve"><value>Zależności Python są już zsynchronizowane dla tej wersji silnika.</value></data>
 </root>
