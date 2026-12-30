@@ -37,6 +37,9 @@ public partial class SettingRow : ObservableObject
     /// <summary>Czy użytkownik faktycznie zmienił suwak (puste = wartość silnika, nie nadpisuj).</summary>
     [ObservableProperty] private bool _isDirty;
 
+    /// <summary>True gdy suwak nie ma ustawionej wartości (pusta przy ładowaniu) — wartość silnika.</summary>
+    [ObservableProperty] private bool _isUnset;
+
     /// <summary>Chroni przed oznaczaniem IsDirty podczas inicjalnego ustawiania wartości w Load().</summary>
     private bool _loading;
 
@@ -89,10 +92,17 @@ public partial class SettingRow : ObservableObject
                     ComboValue = value ?? "";
                     break;
                 case "slider":
-                    SliderValue = double.TryParse(value, System.Globalization.NumberStyles.Any,
-                        System.Globalization.CultureInfo.InvariantCulture, out var d)
-                        ? Math.Clamp(d, Min, Max)
-                        : Min;
+                    if (double.TryParse(value, System.Globalization.NumberStyles.Any,
+                        System.Globalization.CultureInfo.InvariantCulture, out var d))
+                    {
+                        SliderValue = Math.Clamp(d, Min, Max);
+                        IsUnset = false;
+                    }
+                    else
+                    {
+                        SliderValue = Min;
+                        IsUnset = true;
+                    }
                     break;
                 default:
                     TextValue = value ?? "";

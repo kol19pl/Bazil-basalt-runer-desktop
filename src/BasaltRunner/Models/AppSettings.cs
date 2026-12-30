@@ -197,20 +197,120 @@ public class EngineModelConfig
     [JsonPropertyName("temperature")]
     public double? Temperature { get; set; }
 
-    [JsonPropertyName("top_p")]
+    [JsonPropertyName("top-p")]
     public double? TopP { get; set; }
 
-    [JsonPropertyName("top_k")]
+    [JsonPropertyName("top-k")]
     public int? TopK { get; set; }
 
-    [JsonPropertyName("min_p")]
+    [JsonPropertyName("min-p")]
     public double? MinP { get; set; }
 
-    [JsonPropertyName("repetition_penalty")]
+    [JsonPropertyName("repetition-penalty")]
     public double? RepetitionPenalty { get; set; }
 
-    [JsonPropertyName("penalty_last_n")]
+    [JsonPropertyName("penalty-last-n")]
     public int? PenaltyLastN { get; set; }
+
+    // --- thinking / reasoning (Basalt-Ada) ---
+
+    [JsonPropertyName("reasoning-budget-tokens")]
+    public int? ReasoningBudgetTokens { get; set; }
+
+    /// <summary>"auto" lub liczba tokenów zarezerwowanych na odpowiedź (liczba lub string w JSON).</summary>
+    [JsonPropertyName("answer-room")]
+    [JsonConverter(typeof(AutoOrNumberConverter))]
+    public string? AnswerRoom { get; set; }
+
+    [JsonPropertyName("thinking-max-codeblocks")]
+    public int? ThinkingMaxCodeblocks { get; set; }
+
+    [JsonPropertyName("terse")]
+    public bool? Terse { get; set; }
+
+    // --- GPU / pamięć ---
+
+    /// <summary>Współdzielone udziały kart, np. "3,1".</summary>
+    [JsonPropertyName("gpu-share")]
+    public string? GpuShare { get; set; }
+
+    [JsonPropertyName("peer-reserve-mib")]
+    public int? PeerReserveMib { get; set; }
+
+    [JsonPropertyName("vram-reserve-mib")]
+    public int? VramReserveMib { get; set; }
+
+    [JsonPropertyName("ram-reserve-mib")]
+    public int? RamReserveMib { get; set; }
+
+    [JsonPropertyName("min-free-vram-wait")]
+    public int? MinFreeVramWait { get; set; }
+
+    // --- KV cache ---
+
+    /// <summary>Komórki KV trzymane w VRAM (reszta w RAM), "host", "auto" lub 0.</summary>
+    [JsonPropertyName("kv-resident")]
+    public string? KvResident { get; set; }
+
+    [JsonPropertyName("kv-disk")]
+    public string? KvDisk { get; set; }
+
+    // --- eksperci / drafter ---
+
+    /// <summary>"auto" lub liczba blobów ekspertów w VRAM (liczba lub string w JSON).</summary>
+    [JsonPropertyName("expert-cache")]
+    [JsonConverter(typeof(AutoOrNumberConverter))]
+    public string? ExpertCache { get; set; }
+
+    [JsonPropertyName("resident-experts")]
+    public bool? ResidentExperts { get; set; }
+
+    [JsonPropertyName("resident-budget-gib")]
+    public int? ResidentBudgetGib { get; set; }
+
+    [JsonPropertyName("mmap-experts")]
+    public bool? MmapExperts { get; set; }
+
+    /// <summary>Okna weryfikacji draftera (0/1 wyłącza).</summary>
+    [JsonPropertyName("spec")]
+    public int? Spec { get; set; }
+
+    [JsonPropertyName("drafter")]
+    public string? Drafter { get; set; }
+
+    [JsonPropertyName("suffix-draft")]
+    public int? SuffixDraft { get; set; }
+
+    // --- prompt / sesja ---
+
+    [JsonPropertyName("prefill")]
+    public string? Prefill { get; set; }
+
+    [JsonPropertyName("fit-max-tokens")]
+    public bool? FitMaxTokens { get; set; }
+
+    [JsonPropertyName("script-filter")]
+    public string? ScriptFilter { get; set; }
+
+    [JsonPropertyName("stall-seconds")]
+    public int? StallSeconds { get; set; }
+
+    [JsonPropertyName("prompt-cache")]
+    public int? PromptCache { get; set; }
+
+    // --- próbkowanie (dodatkowe) ---
+
+    [JsonPropertyName("presence-penalty")]
+    public double? PresencePenalty { get; set; }
+
+    [JsonPropertyName("frequency-penalty")]
+    public double? FrequencyPenalty { get; set; }
+
+    [JsonPropertyName("seed")]
+    public long? Seed { get; set; }
+
+    [JsonPropertyName("thinking-temperature")]
+    public double? ThinkingTemperature { get; set; }
 }
 
 public class AppSettings
@@ -235,36 +335,9 @@ public class AppSettings
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
-    public static AppSettings Load()
-    {
-        try
-        {
-            if (File.Exists(SettingsPath))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(SettingsPath)) ?? new AppSettings();
-        }
-        catch
-        {
-            // uszkodzony plik: zachowaj kopię i zacznij od domyślnych,
-            // żeby użytkownik mógł odzyskać konfigurację z settings.json.corrupt
-            try
-            {
-                if (File.Exists(SettingsPath))
-                    File.Copy(SettingsPath, SettingsPath + ".corrupt", overwrite: true);
-            }
-            catch { /* best effort */ }
-        }
-        return new AppSettings();
-    }
+    public static AppSettings Load() => Services.SettingsStore.Load(DataDirSafe());
 
-    public void Save()
-    {
-        // katalog ustawień może nie istnieć przy pierwszym uruchomieniu
-        Directory.CreateDirectory(DataDir);
-        // atomowy zapis: najpierw plik tymczasowy, potem podmiana
-        var tmp = SettingsPath + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(this, JsonOptions));
-        File.Move(tmp, SettingsPath, overwrite: true);
-    }
+    public void Save() => Services.SettingsStore.Save(DataDir, this);
 
     public static string SettingsPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BasaltRunner", "settings.json");

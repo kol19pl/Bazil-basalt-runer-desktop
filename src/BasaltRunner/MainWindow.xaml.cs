@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
 using System.Windows.Navigation;
@@ -111,7 +111,7 @@ public partial class MainWindow : System.Windows.Window
                 MessageBoxButton.OKCancel,
                 MessageBoxImage.Warning);
             if (result == MessageBoxResult.OK)
-                vm.SelectedTab = 3;
+                vm.SelectedTab = MainWindowTab.Settings;
         }
 
         try
@@ -131,6 +131,9 @@ public partial class MainWindow : System.Windows.Window
             if (vm.IsMonitorTab && MonitorView.CoreWebView2 is not null)
                 MonitorView.CoreWebView2.Reload();
         };
+
+        // katalog modeli z Hugging Face przy starcie (nie blokuje reszty UI; fallback = lista statyczna)
+        _ = vm.RefreshCatalogCommand.ExecuteAsync(null);
 
         // detekcja karty + wczytanie listy wersji silnika przy starcie (nie blokuje reszty UI)
         _ = vm.RefreshRecommendedEngineAsync();

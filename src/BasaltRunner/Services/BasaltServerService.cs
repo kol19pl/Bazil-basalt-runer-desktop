@@ -8,6 +8,9 @@ namespace BasaltRunner.Services;
 public class BasaltServerService
 {
     private Process? _process;
+    /// <summary>Numery startów serwera — stare procesy (po podmianie na nowy) nie mogą
+    /// wyzwalać zdarzenia Stopped i wpisywać logów bieżącej instancji.</summary>
+    private int _generation;
 
     public bool IsRunning => _process is { HasExited: false };
 
@@ -31,12 +34,17 @@ public class BasaltServerService
         };
         var proc = Process.Start(psi) ?? throw new InvalidOperationException(Localization.Loc.T("ProcessStartFailed"));
         _process = proc;
+        // numer startu: Exited starych procesów nie może wpisać "ProcessExited"
+        // do logów nowej instancji serwera
+        int generation = ++_generation;
         // bez EnableRaisingEvents zdarzenie Exited nigdy nie zostanie wyzwolone
         proc.EnableRaisingEvents = true;
         proc.OutputDataReceived += (_, e) => { if (e.Data != null) LogReceived?.Invoke(e.Data); };
         proc.ErrorDataReceived += (_, e) => { if (e.Data != null) LogReceived?.Invoke(e.Data); };
         proc.Exited += (_, _) =>
         {
+            // stary proces (podmieniony nowszym) nie może zgłaszać zatrzymania bieżącej instancji
+            if (generation != _generation) return;
             int? exitCode = null;
             try { exitCode = proc.ExitCode; } catch { /* process may be gone */ }
             LogReceived?.Invoke(Localization.Loc.F("ProcessExited", exitCode));
@@ -52,17 +60,22 @@ public class BasaltServerService
     {
         var proc = _process;
         if (proc is not { HasExited: false }) return;
+        // unieważnij generację, żeby Exited starego procesu nie wyzwolił Stopped
+        _generation++;
         try
         {
             if (!proc.WaitForExit(5000))
+            {
                 proc.Kill(entireProcessTree: true);
-            // dajmy handlerowi Exited czas na sprzątanie, zanim wyczyścimy stan
-            proc.WaitForExit(2000);
+                // Kill(EntireTree) jest asynchroniczny — dajmy drzewu procesów chwilę
+                // na zakończenie, żeby nie zostawić osieroconego procesu
+                proc.WaitForExit(5000);
+            }
         }
         catch { /* process may have exited already */ }
         finally
         {
-            _process = null;
+            if (ReferenceEquals(_process, proc)) _process = null;
         }
     }
 

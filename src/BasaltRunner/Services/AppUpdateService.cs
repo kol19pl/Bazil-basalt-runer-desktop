@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 
 namespace BasaltRunner.Services;
@@ -91,6 +93,17 @@ public class AppUpdateService(HttpClient http)
             TryDelete(tmpPath);
             throw;
         }
+        // rozmiar z metadanych GitHub API jako pierwsza linia obrony przed uszkodzeniem/plikiem-zastępstwem
+        if (release.Size > 0)
+        {
+            var actual = new FileInfo(msiPath).Length;
+            if (actual != release.Size)
+            {
+                TryDelete(msiPath);
+                throw new InvalidOperationException(
+                    Localization.Loc.F("InstallerSizeMismatch", actual, release.Size));
+            }
+        }
         return msiPath;
     }
 
@@ -108,27 +121,13 @@ public class AppUpdateService(HttpClient http)
                     ? name["Bazil-basalt-runer-".Length..]
                     : "";
                 if (string.IsNullOrEmpty(current) || string.IsNullOrEmpty(tag)) continue;
-                if (CompareVersionTags(tag, current) <= 0) TryDelete(file);
+                if (VersionComparer.CompareTag(tag, current) <= 0) TryDelete(file);
             }
         }
         catch
         {
             // sprzątanie nie może wywrócić startu aplikacji
         }
-    }
-
-    /// <summary>Porównuje tag wydania ("v1.2.3") z wersją zainstalowaną; &gt;0 gdy tag nowszy.</summary>
-    private static int CompareVersionTags(string tag, string installed)
-    {
-        var pa = tag.Trim().TrimStart('v', 'V').Split('.');
-        var pb = installed.Split('.');
-        for (int i = 0; i < Math.Max(pa.Length, pb.Length); i++)
-        {
-            int.TryParse(i < pa.Length ? pa[i] : "0", out var na);
-            int.TryParse(i < pb.Length ? pb[i] : "0", out var nb);
-            if (na != nb) return na.CompareTo(nb);
-        }
-        return 0;
     }
 
     private static void TryDelete(string path)
@@ -155,6 +154,41 @@ public class AppUpdateService(HttpClient http)
         catch
         {
             return "";
+        }
+    }
+
+    /// <summary>
+    /// Weryfikuje podpis Authenticode pobranego instalatora przed uruchomieniem.
+    /// Zwraca (true, komunikat) gdy można bezpiecznie uruchomić; (false, powód) gdy weryfikacja nieudana.
+    /// Obecne wydania repozytorium nie są podpisywane — brak podpisu NIE jest traktowany
+    /// jako błąd (żeby nie blokować aktualizacji), ale sygnujemy to w StatusText.
+    /// </summary>
+    public static (bool Ok, string Message) VerifyInstallerSignature(string msiPath)
+    {
+        try
+        {
+            // CreateFromSignedFile to jedyna zarządana metoda odczytu podpisu Authenticode z pliku;
+            // X509CertificateLoader jej nie zastępuje (obsługuje tylko PEM/DER/PKCS12),
+            // dlatego SYSLIB0057 (przestarzała metoda wczytywania certyfikatu) celnie tu nie dotyczy
+#pragma warning disable SYSLIB0057
+            using var sig = X509Certificate2.CreateFromSignedFile(msiPath);
+#pragma warning restore SYSLIB0057
+            var subject = sig.Subject ?? "";
+            // instalatory podpisywane przez GitHub (release assets) lub Microsoft (zaufany łańcuch)
+            if (subject.Contains("GitHub", StringComparison.OrdinalIgnoreCase)
+                || subject.Contains("Microsoft", StringComparison.OrdinalIgnoreCase))
+                return (true, Localization.Loc.T("InstallerSignatureVerified"));
+            // podpisany, ale nieznany wydawca — nie ufamy automatycznie
+            return (false, Localization.Loc.F("InstallerSignatureUnknown", subject));
+        }
+        catch (CryptographicException)
+        {
+            // brak podpisu — obecne wydania są niepodpisane; nie blokujemy, ale informujemy
+            return (true, Localization.Loc.T("InstallerUnsigned"));
+        }
+        catch (Exception ex)
+        {
+            return (false, Localization.Loc.F("InstallerSignatureCheckFailed", ex.Message));
         }
     }
 

@@ -58,12 +58,20 @@ public class EngineService(HttpClient http)
     /// <summary>Zwraca wszystkie wydania (od najnowszych) posiadające archiwum windows-x64.</summary>
     public async Task<List<ReleaseInfo>> GetWindowsReleasesAsync(string repo, CancellationToken ct = default)
     {
-        var releases = await GetJsonAsync<List<JsonElement>>($"https://api.github.com/repos/{repo}/releases?per_page=30", ct) ?? [];
         var result = new List<ReleaseInfo>();
-        foreach (var r in releases)
+        const int perPage = 100;
+        const int maxPages = 5; // safety limit: max 500 releases
+        for (int page = 1; page <= maxPages; page++)
         {
-            var info = ToReleaseInfo(r);
-            if (info is not null) result.Add(info);
+            var releases = await GetJsonAsync<List<JsonElement>>(
+                $"https://api.github.com/repos/{repo}/releases?per_page={perPage}&page={page}", ct) ?? [];
+            if (releases.Count == 0) break; // no more pages
+            foreach (var r in releases)
+            {
+                var info = ToReleaseInfo(r);
+                if (info is not null) result.Add(info);
+            }
+            if (releases.Count < perPage) break; // last page
         }
         return result;
     }

@@ -286,4 +286,40 @@
 <data name="EngineSyncOk" xml:space="preserve"><value>Zależności Python (uv sync) zsynchronizowane pomyślnie.</value></data>
 <data name="EngineSyncSkipped" xml:space="preserve"><value>Katalog silnika nie istnieje — synchronizacja pominięta.</value></data>
 <data name="EngineSyncAlreadyDone" xml:space="preserve"><value>Zależności Python są już zsynchronizowane dla tej wersji silnika.</value></data>
+<data name="EditorModeSliders" xml:space="preserve"><value>Suwaki</value></data>
+<data name="EditorModeJson" xml:space="preserve"><value>JSON</value></data>
+<data name="BtnDeleteConfig" xml:space="preserve"><value>Usuń plik configu</value></data>
+<data name="ModelConfigJsonHint" xml:space="preserve"><value>Edytuj ustawienia tego modelu jako JSON. Zapis tworzy osobny plik basalt_&lt;alias&gt;_config.json w katalogu danych aplikacji — ma on priorytet nad ustawieniami z suwaków przy uruchamianiu serwera. Usuń plik, aby wrócić do wartości z suwaków.</value></data>
+<data name="ModelConfigJsonSaved" xml:space="preserve"><value>Zapisano konfigurację modelu: {0}</value></data>
+<data name="ModelConfigJsonInvalid" xml:space="preserve"><value>Nieprawidłowy JSON: {0}</value></data>
+<data name="ModelConfigJsonSaveFailed" xml:space="preserve"><value>Nie udało się zapisać konfiguracji modelu: {0}</value></data>
+<data name="DeleteModelConfigConfirm" xml:space="preserve"><value>Czy usunąć plik {0}? Ustawienia modelu wrócą do wartości z suwaków.</value></data>
+<data name="DeleteModelConfigTitle" xml:space="preserve"><value>Usuń plik konfiguracji modelu</value></data>
+<data name="ModelConfigJsonDeleted" xml:space="preserve"><value>Plik konfiguracji modelu usunięty — ustawienia pobierane są z suwaków.</value></data>
+<data name="BtnRefreshCatalog" xml:space="preserve"><value>Odśwież katalog</value></data>
+<data name="CatalogRefreshing" xml:space="preserve"><value>Odświeżanie katalogu z Hugging Face...</value></data>
+<data name="CatalogEmpty" xml:space="preserve"><value>Brak modeli w katalogu Hugging Face.</value></data>
+<data name="ReadmeNotFound" xml:space="preserve"><value>Brak opisu (README.md) dla tego modelu na Hugging Face.</value></data>
+<data name="ProfilesLabel" xml:space="preserve"><value>Profile:</value></data>
+<data name="BtnSaveProfile" xml:space="preserve"><value>Zapisz profil</value></data>
+<data name="JsonEditorLabel" xml:space="preserve"><value>JSON</value></data>
+<data name="ProfileNameRequired" xml:space="preserve"><value>Podaj nazwe profilu.</value></data>
+<data name="ProfileSaved" xml:space="preserve"><value>Profil "{0}" zapisany.</value></data>
+<data name="ProfileActivated" xml:space="preserve"><value>Aktywowano profil "{0}".</value></data>
+<data name="DeleteProfileConfirm" xml:space="preserve"><value>Usunac profil "{0}"?</value></data>
+<data name="DeleteProfileTitle" xml:space="preserve"><value>Usun profil</value></data>
+<data name="ProfileDeleted" xml:space="preserve"><value>Profil "{0}" usuniety.</value></data>
+<data name="CatalogOffline" xml:space="preserve"><value>Brak połączenia z Hugging Face — pokazano wbudowaną listę. ({0})</value></data>
+<data name="RecommendedBadge" xml:space="preserve"><value>★ Zalecane</value></data>
+<data name="CatStats" xml:space="preserve"><value>⬇ {0} pobrań  •  ♥ {1} polubień</value></data>
+<data name="CatDynamicDesc" xml:space="preserve"><value>Model z katalogu Hugging Face.</value></data>
+<data name="CatDynamicBaseModel" xml:space="preserve"><value>Model bazowy: {0}</value></data>
+<data name="CatDynamicDetails" xml:space="preserve"><value>Szczegóły i pliki .basalt tego modelu znajdziesz na stronie w Hugging Face.</value></data>
+<data name="BtnHfDescription" xml:space="preserve"><value>Opis z Hugging Face</value></data>
+<data name="LoadingReadme" xml:space="preserve"><value>Wczytywanie opisu...</value></data>
+<data name="InstallerSizeMismatch" xml:space="preserve"><value>Rozmiar pobranego instalatora ({0} B) nie zgadza się z oczekiwaniem ({1} B). Plik mógł zostać uszkodzony.</value></data>
+<data name="InstallerSignatureVerified" xml:space="preserve"><value>Podpis instalatora zweryfikowany.</value></data>
+<data name="InstallerUnsigned" xml:space="preserve"><value>Instalator nie jest podpisany — uruchamiam, ale zachowaj ostrożność.</value></data>
+<data name="InstallerSignatureUnknown" xml:space="preserve"><value>Instalator podpisany nieznany wydawca: {0}. Uruchomienie wstrzymane.</value></data>
+<data name="InstallerSignatureCheckFailed" xml:space="preserve"><value>Nie udało się zweryfikować podpisu instalatora: {0}. Uruchomienie wstrzymane.</value></data>
 </root>

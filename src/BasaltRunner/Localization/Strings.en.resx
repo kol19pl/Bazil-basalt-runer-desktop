@@ -286,4 +286,40 @@
 <data name="EngineSyncOk" xml:space="preserve"><value>Python dependencies (uv sync) synchronized successfully.</value></data>
 <data name="EngineSyncSkipped" xml:space="preserve"><value>Engine directory does not exist — synchronization skipped.</value></data>
 <data name="EngineSyncAlreadyDone" xml:space="preserve"><value>Python dependencies are already synchronized for this engine version.</value></data>
+<data name="EditorModeSliders" xml:space="preserve"><value>Sliders</value></data>
+<data name="EditorModeJson" xml:space="preserve"><value>JSON</value></data>
+<data name="BtnDeleteConfig" xml:space="preserve"><value>Delete config file</value></data>
+<data name="ModelConfigJsonHint" xml:space="preserve"><value>Edit this model's settings as JSON. Saving creates a separate basalt_&lt;alias&gt;_config.json file in the application data folder — it takes precedence over the slider settings when the server starts. Delete the file to revert to the slider values.</value></data>
+<data name="ModelConfigJsonSaved" xml:space="preserve"><value>Model configuration saved: {0}</value></data>
+<data name="ModelConfigJsonInvalid" xml:space="preserve"><value>Invalid JSON: {0}</value></data>
+<data name="ModelConfigJsonSaveFailed" xml:space="preserve"><value>Failed to save model configuration: {0}</value></data>
+<data name="DeleteModelConfigConfirm" xml:space="preserve"><value>Delete {0}? The model settings will revert to the slider values.</value></data>
+<data name="DeleteModelConfigTitle" xml:space="preserve"><value>Delete model configuration file</value></data>
+<data name="ModelConfigJsonDeleted" xml:space="preserve"><value>Model configuration file deleted — settings are taken from the sliders.</value></data>
+<data name="BtnRefreshCatalog" xml:space="preserve"><value>Refresh catalog</value></data>
+<data name="CatalogRefreshing" xml:space="preserve"><value>Refreshing catalog from Hugging Face...</value></data>
+<data name="CatalogEmpty" xml:space="preserve"><value>No models in the Hugging Face catalog.</value></data>
+<data name="ReadmeNotFound" xml:space="preserve"><value>No description (README.md) for this model on Hugging Face.</value></data>
+<data name="ProfilesLabel" xml:space="preserve"><value>Profiles:</value></data>
+<data name="BtnSaveProfile" xml:space="preserve"><value>Save profile</value></data>
+<data name="JsonEditorLabel" xml:space="preserve"><value>JSON</value></data>
+<data name="ProfileNameRequired" xml:space="preserve"><value>Enter a profile name.</value></data>
+<data name="ProfileSaved" xml:space="preserve"><value>Profile "{0}" saved.</value></data>
+<data name="ProfileActivated" xml:space="preserve"><value>Activated profile "{0}".</value></data>
+<data name="DeleteProfileConfirm" xml:space="preserve"><value>Delete profile "{0}"?</value></data>
+<data name="DeleteProfileTitle" xml:space="preserve"><value>Delete profile</value></data>
+<data name="ProfileDeleted" xml:space="preserve"><value>Profile "{0}" deleted.</value></data>
+<data name="CatalogOffline" xml:space="preserve"><value>No connection to Hugging Face — showing the built-in list. ({0})</value></data>
+<data name="RecommendedBadge" xml:space="preserve"><value>★ Recommended</value></data>
+<data name="CatStats" xml:space="preserve"><value>⬇ {0} downloads  •  ♥ {1} likes</value></data>
+<data name="CatDynamicDesc" xml:space="preserve"><value>Model from the Hugging Face catalog.</value></data>
+<data name="CatDynamicBaseModel" xml:space="preserve"><value>Base model: {0}</value></data>
+<data name="CatDynamicDetails" xml:space="preserve"><value>Details and .basalt files for this model are available on its Hugging Face page.</value></data>
+<data name="BtnHfDescription" xml:space="preserve"><value>Description from Hugging Face</value></data>
+<data name="LoadingReadme" xml:space="preserve"><value>Loading description...</value></data>
+<data name="InstallerSizeMismatch" xml:space="preserve"><value>Downloaded installer size ({0} B) does not match the expected size ({1} B). The file may be corrupted.</value></data>
+<data name="InstallerSignatureVerified" xml:space="preserve"><value>Installer signature verified.</value></data>
+<data name="InstallerUnsigned" xml:space="preserve"><value>Installer is not signed — proceeding, but stay cautious.</value></data>
+<data name="InstallerSignatureUnknown" xml:space="preserve"><value>Installer signed by unknown publisher: {0}. Launch paused.</value></data>
+<data name="InstallerSignatureCheckFailed" xml:space="preserve"><value>Failed to verify installer signature: {0}. Launch paused.</value></data>
 </root>

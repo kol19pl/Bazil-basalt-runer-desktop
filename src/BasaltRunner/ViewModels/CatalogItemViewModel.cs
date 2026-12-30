@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using BasaltRunner.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace BasaltRunner.ViewModels;
 
@@ -56,15 +57,23 @@ public partial class CatalogFileViewModel(CatalogFile file, CatalogItemViewModel
     }
 }
 
-public partial class CatalogItemViewModel(CatalogItem item, ModelCatalogService catalog, string modelsDir) : ObservableObject
+public partial class CatalogItemViewModel(ICatalogEntry item, ModelCatalogService catalog, string modelsDir) : ObservableObject
 {
-    public CatalogItem Item { get; } = item;
+    public ICatalogEntry Item { get; } = item;
     public string RepoId => Item.RepoId;
     public string Title => Item.Title;
     public string Description => Item.Description;
     public string Details => Item.Details;
     public string HfUrl => $"https://huggingface.co/{Item.RepoId}";
     public string ModelsDir { get; set; } = modelsDir;
+
+    /// <summary>True dla modeli zalecanych (wydawca jesdga) — odznaka na liście katalogu.</summary>
+    public bool IsRecommended => Item.IsRecommended;
+
+    /// <summary>Statystyki z Hugging Face (pobrania / polubienia); puste dla pozycji statycznych.</summary>
+    public string StatsText => Item.Downloads > 0 || Item.Likes > 0
+        ? Localization.Loc.F("CatStats", Item.Downloads.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), Item.Likes.ToString("N0", System.Globalization.CultureInfo.InvariantCulture))
+        : "";
 
     [ObservableProperty] private bool _isLoadingFiles;
     [ObservableProperty] private string _status = "";
@@ -110,8 +119,41 @@ public partial class CatalogItemViewModel(CatalogItem item, ModelCatalogService 
     {
         OnPropertyChanged(nameof(Description));
         OnPropertyChanged(nameof(Details));
+        OnPropertyChanged(nameof(StatsText));
         RefreshAllStates();
     }
+
+    // --- opis z Hugging Face (README) ---
+
+    [ObservableProperty] private bool _isLoadingReadme;
+    [ObservableProperty] private string _hfDescription = "";
+    [ObservableProperty] private bool _isHfDescriptionOpen;
+    private bool _readmeLoaded;
+
+    /// <summary>Pobiera opis modelu z Hugging Face (README.md) i otwiera nakładkę z opisem.</summary>
+    public async Task LoadReadmeAsync(CancellationToken ct = default)
+    {
+        if (_readmeLoaded || IsLoadingReadme) { IsHfDescriptionOpen = true; return; }
+        IsLoadingReadme = true;
+        try
+        {
+            HfDescription = await catalog.FetchReadmeAsync(Item.RepoId, ct);
+            _readmeLoaded = true;
+            IsHfDescriptionOpen = true;
+        }
+        catch (Exception ex)
+        {
+            HfDescription = Localization.Loc.F("ErrorPrefix", ex.Message);
+            IsHfDescriptionOpen = true;
+        }
+        finally
+        {
+            IsLoadingReadme = false;
+        }
+    }
+
+    [RelayCommand]
+    private void CloseHfDescription() => IsHfDescriptionOpen = false;
 
     // CTS per plik — pobieranie innego pliku nie może anulować trwającego
     private readonly Dictionary<CatalogFileViewModel, CancellationTokenSource> _downloadCts = [];

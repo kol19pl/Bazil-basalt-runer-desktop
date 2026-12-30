@@ -45,7 +45,7 @@
                             Visibility="{Binding IsLogPanelOpen, Converter={x:Static local:BoolInverter.Instance}}"/>
                 </StackPanel>
 
-                <!-- Nawigacja: zakładka Monitor jako pierwsza pozycja -->
+                <!-- Nawigacja: zakĹ‚adka Monitor jako pierwsza pozycja -->
                 <StackPanel Margin="8,0">
                     <Border CornerRadius="8" Padding="14,8" Margin="2,4" Cursor="Hand"
                             local:BorderInput.SelectCommand="{Binding SelectMonitorCommand}"
@@ -75,19 +75,19 @@
             </DockPanel>
         </Border>
 
-        <!-- Prawa część: treść lub monitor + panel logów na dole -->
+        <!-- Prawa czÄ™Ĺ›Ä‡: treĹ›Ä‡ lub monitor + panel logĂłw na dole -->
         <Grid Grid.Column="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
             <Grid Grid.Row="0">
-            <!-- Szczegóły wybranego modelu -->
+            <!-- SzczegĂłĹ‚y wybranego modelu -->
             <ScrollViewer Margin="16">
                 <ScrollViewer.Visibility>
                     <MultiBinding ConverterParameter="detail" Converter="{x:Static local:PaneVisibility.Instance}">
                         <Binding Path="SelectedCatalogItem"/>
-                        <Binding Path="SelectedTab"/>
+                        <Binding Path="SelectedTab" Converter="{x:Static local:TabToIndexConverter.Instance}"/>
                     </MultiBinding>
                 </ScrollViewer.Visibility>
                 <StackPanel MaxWidth="760" HorizontalAlignment="Left">
@@ -97,6 +97,15 @@
                         <TextBlock Text="{Binding SelectedCatalogItem.Title}" FontSize="20" FontWeight="Bold" VerticalAlignment="Center"/>
                     </DockPanel>
                     <TextBlock Text="{Binding SelectedCatalogItem.Details}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <TextBlock Text="{Binding SelectedCatalogItem.StatsText}" Style="{StaticResource Muted}" FontSize="11" Margin="0,0,0,8"
+                               Visibility="{Binding SelectedCatalogItem.StatsText, Converter={x:Static local:NullToVisibility.Instance}}"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <Button Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnHfDescription}" Padding="10,5"
+                                Command="{Binding OpenHfDescriptionCommand}"
+                                IsEnabled="{Binding SelectedCatalogItem.IsLoadingReadme, Converter={x:Static local:BoolInverter.Instance}}"/>
+                        <TextBlock Text="{Binding SelectedCatalogItem.IsLoadingReadme, Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=LoadingReadme}" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="8,0,0,0"
+                                   Visibility="{Binding SelectedCatalogItem.IsLoadingReadme, Converter={x:Static local:BoolToVisibility.Instance}, FallbackValue=Collapsed}"/>
+                    </StackPanel>
                     <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,12">
                         <Hyperlink NavigateUri="{Binding SelectedCatalogItem.HfUrl}" RequestNavigate="Hyperlink_RequestNavigate"><Run Text="{Binding SelectedCatalogItem.HfUrl, Mode=OneWay, Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=OpenInHF}"/></Hyperlink>
                     </TextBlock>
@@ -162,13 +171,20 @@
                 <ScrollViewer.Visibility>
                     <MultiBinding ConverterParameter="content" Converter="{x:Static local:PaneVisibility.Instance}">
                         <Binding Path="SelectedCatalogItem"/>
-                        <Binding Path="SelectedTab"/>
+                        <Binding Path="SelectedTab" Converter="{x:Static local:TabToIndexConverter.Instance}"/>
                     </MultiBinding>
                 </ScrollViewer.Visibility>
                 <Grid>
                     <StackPanel Visibility="{Binding IsCatalogTab, Converter={x:Static local:BoolToVisibility.Instance}}">
                         <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=NavCatalog}" FontSize="18" FontWeight="Bold" Margin="0,0,0,4"/>
-                        <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=CatalogHint}" Style="{StaticResource Muted}" Margin="0,0,0,10"/>
+                        <DockPanel Margin="0,0,0,10">
+                            <Button DockPanel.Dock="Right" Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnRefreshCatalog}" Padding="10,4" Margin="8,0,0,0"
+                                    Command="{Binding RefreshCatalogCommand}"
+                                    IsEnabled="{Binding IsRefreshingCatalog, Converter={x:Static local:BoolInverter.Instance}}"/>
+                            <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=CatalogHint}" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <TextBlock Text="{Binding CatalogStatus}" Style="{StaticResource Muted}" Margin="0,0,0,6" Foreground="#D29922"
+                                   Visibility="{Binding CatalogStatus, Converter={x:Static local:NullToVisibility.Instance}}"/>
                         <ItemsControl ItemsSource="{Binding Catalog}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -187,8 +203,16 @@
                                             </Style>
                                         </Border.Style>
                                         <StackPanel>
-                                            <TextBlock Text="{Binding Title}" Style="{StaticResource CardTitle}"/>
+                                            <DockPanel>
+                                                <Border DockPanel.Dock="Right" Background="#1C3A24" CornerRadius="6" Padding="8,2" Margin="8,0,0,0"
+                                                        Visibility="{Binding IsRecommended, Converter={x:Static local:BoolToVisibility.Instance}}">
+                                                    <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=RecommendedBadge}" FontSize="10" Foreground="{StaticResource Accent}"/>
+                                                </Border>
+                                                <TextBlock Text="{Binding Title}" Style="{StaticResource CardTitle}"/>
+                                            </DockPanel>
                                             <TextBlock Text="{Binding Description}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                            <TextBlock Text="{Binding StatsText}" Style="{StaticResource Muted}" FontSize="11" Margin="0,2,0,0"
+                                                       Visibility="{Binding StatsText, Converter={x:Static local:NullToVisibility.Instance}}"/>
                                         </StackPanel>
                                     </Border>
                                 </DataTemplate>
@@ -206,7 +230,7 @@
                                     <Border Background="{StaticResource BgCard}" CornerRadius="10" Padding="12" Margin="0,4"
                                             BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
                                         <DockPanel>
-                                            <Button DockPanel.Dock="Right" Content="⚙" Padding="8,4" Margin="6,0,0,0"
+                                            <Button DockPanel.Dock="Right" Content="âš™" Padding="8,4" Margin="6,0,0,0"
                                                     ToolTip="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=ModelSettingsTooltip}"
                                                     Command="{Binding DataContext.OpenModelSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     CommandParameter="{Binding}"/>
@@ -353,12 +377,12 @@
                 </Grid>
             </ScrollViewer>
 
-            <!-- Monitor pełnoekranowy -->
+            <!-- Monitor peĹ‚noekranowy -->
             <Grid>
                 <Grid.Visibility>
                     <MultiBinding ConverterParameter="monitor" Converter="{x:Static local:PaneVisibility.Instance}">
                         <Binding Path="SelectedCatalogItem"/>
-                        <Binding Path="SelectedTab"/>
+                        <Binding Path="SelectedTab" Converter="{x:Static local:TabToIndexConverter.Instance}"/>
                     </MultiBinding>
                 </Grid.Visibility>
                 <Grid.RowDefinitions>
@@ -373,20 +397,20 @@
                                    HorizontalAlignment="Right" VerticalAlignment="Center"/>
                     </DockPanel>
                 </Border>
-                <!-- WebView2 renderuje się ponad treścią WPF, więc chowamy go, gdy nad monitorem
-     jest nakładka (konfiguracja VS Code / ładowanie modelu) — inaczej prześwituje -->
+                <!-- WebView2 renderuje siÄ™ ponad treĹ›ciÄ… WPF, wiÄ™c chowamy go, gdy nad monitorem
+     jest nakĹ‚adka (konfiguracja VS Code / Ĺ‚adowanie modelu) â€” inaczej przeĹ›wituje -->
 <wv2:WebView2 x:Name="MonitorView" Grid.Row="1" Source="{Binding MonitorUrl}"
               Visibility="{Binding IsMonitorVisible, Converter={x:Static local:BoolToVisibility.Instance}}"/>
             </Grid>
             </Grid>
 
-            <!-- Panel logów na dole okna -->
+            <!-- Panel logĂłw na dole okna -->
             <Border Grid.Row="1" Background="{StaticResource BgPanel}"
                     BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0"
                     Visibility="{Binding IsLogPanelOpen, Converter={x:Static local:BoolToVisibility.Instance}}">
                 <DockPanel Margin="12,8,12,10">
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-                        <Button DockPanel.Dock="Right" Content="✕" Padding="8,3" Margin="8,0,0,0"
+                        <Button DockPanel.Dock="Right" Content="âś•" Padding="8,3" Margin="8,0,0,0"
                                 ToolTip="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnClose}"
                                 Command="{Binding CloseLogPanelCommand}"/>
                         <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=LogPanelTitle}" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -397,10 +421,10 @@
             </Border>
         </Grid>
 
-        <!-- Nakładka: edytor ustawień modelu -->
+        <!-- Nakladka: edytor ustawien modelu (side-by-side: suwaki | JSON + profile) -->
         <Border Grid.ColumnSpan="2" Background="#80000000"
                 Visibility="{Binding IsSettingsEditorOpen, Converter={x:Static local:BoolToVisibility.Instance}}">
-            <Border Background="{StaticResource BgPanel}" CornerRadius="12" Margin="60,30" MaxWidth="720"
+            <Border Background="{StaticResource BgPanel}" CornerRadius="12" Margin="40,20" MaxWidth="1100"
                     BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" VerticalAlignment="Stretch">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="16,14,16,10">
@@ -410,53 +434,81 @@
                                 Command="{Binding SaveModelSettingsCommand}"/>
                         <TextBlock Text="{Binding SettingsEditorTitle}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
                     </DockPanel>
-                    <ScrollViewer Margin="16,0,16,14" VerticalScrollBarVisibility="Auto">
-                        <ItemsControl ItemsSource="{Binding ModelSettings}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <StackPanel Margin="0,0,0,10">
-                                        <DockPanel>
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding ValueText}" Style="{StaticResource Muted}"
-                                                       HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0,0,0"/>
-                                            <TextBlock Text="{Binding Label}" FontWeight="SemiBold"/>
-                                        </DockPanel>
-                                        <TextBlock Text="{Binding Description}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,1,0,3"/>
-                                        <TextBlock Text="{Binding DisabledNote}" Foreground="#E8A33D" FontSize="11" TextWrapping="Wrap" Margin="0,1,0,3"
-                                                   Visibility="{Binding DisabledNote, Converter={x:Static local:NullToVisibility.Instance}}"/>
-
-                                        <!-- combo -->
-                                        <ComboBox Visibility="{Binding Kind, Converter={x:Static local:KindToVisibility.Instance}, ConverterParameter=combo}"
-                                                  ItemsSource="{Binding OptionLabels}" SelectedItem="{Binding ComboLabel}" Padding="6,4"
-                                                  SelectionChanged="SettingCombo_SelectionChanged" Tag="{Binding}" IsEnabled="{Binding IsEnabled}"/>
-
-                                        <!-- slider z dwoma polami min/max -->
-                                        <Grid Visibility="{Binding Kind, Converter={x:Static local:KindToVisibility.Instance}, ConverterParameter=slider}">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Grid.Column="0" Text="{Binding Min}" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                            <Slider Grid.Column="1" Minimum="{Binding Min}" Maximum="{Binding Max}"
-                                                    Value="{Binding SliderValue}" IsSnapToTickEnabled="True"
-                                                    TickFrequency="{Binding Step}" AutoToolTipPlacement="TopLeft"
-                                                    IsEnabled="{Binding IsEnabled}"/>
-                                            <TextBlock Grid.Column="2" Text="{Binding Max}" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="6,0,0,0"/>
-                                        </Grid>
-
-                                        <!-- text -->
-                                        <TextBox Visibility="{Binding Kind, Converter={x:Static local:KindToVisibility.Instance}, ConverterParameter=text}"
-                                                 Text="{Binding TextValue}" IsEnabled="{Binding IsEnabled}" Padding="6,4"/>
+                    <DockPanel DockPanel.Dock="Top" Margin="16,0,16,8">
+                        <Button DockPanel.Dock="Right" Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnSaveProfile}" Padding="8,4" Margin="4,0,0,0"
+                                Command="{Binding SaveProfileCommand}" FontSize="11" Style="{StaticResource AccentButton}"/>
+                        <TextBox DockPanel.Dock="Right" Width="130" Padding="6,4" Margin="4,0,0,0"
+                                 Text="{Binding ProfileName, UpdateSourceTrigger=PropertyChanged}" FontSize="11"/>
+                        <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=ProfilesLabel}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="{Binding ActiveProfileName, StringFormat=({0})}" Style="{StaticResource Muted}" VerticalAlignment="Center"
+                                   Visibility="{Binding ActiveProfileName, Converter={x:Static local:NullToVisibility.Instance}}"/>
+                    </DockPanel>
+                    <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Profiles}" Margin="16,0,16,8" MaxHeight="80" ScrollViewer.VerticalScrollBarVisibility="Auto">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Margin="0,0,6,4" CornerRadius="6" Padding="8,4" Background="{StaticResource BgCard}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="11"/>
+                                        <Button Content="A" Command="{Binding ActivateCommand}" Padding="4,2" FontSize="10" Margin="0,0,2,0"
+                                                Visibility="{Binding IsActive, Converter={x:Static local:BoolToVisibility.Instance}}"/>
+                                        <Button Content="X" Command="{Binding DeleteCommand}" Padding="4,2" FontSize="10" Foreground="#E85D5D"/>
                                     </StackPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <!-- Side-by-side: hints left, JSON right -->
+                    <Grid Margin="16,0,16,14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <!-- Left: parameter hints -->
+                        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding ParamHints}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Margin="0,0,0,6" CornerRadius="6" Padding="8,6" Background="{StaticResource BgCard}">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Key}" FontFamily="Consolas" FontSize="12" Foreground="#7AA2F7"/>
+                                                <TextBlock Text="{Binding Hint}" Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <!-- Right: JSON editor -->
+                        <DockPanel Grid.Column="2">
+                            <TextBlock DockPanel.Dock="Top" Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=JsonEditorLabel}" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                            <TextBlock DockPanel.Dock="Bottom" Margin="0,6,0,0" TextWrapping="Wrap" Style="{StaticResource Muted}" FontSize="11" Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=ModelConfigJsonHint}"/>
+                            <TextBox Text="{Binding ModelConfigJson, UpdateSourceTrigger=PropertyChanged}" FontFamily="Consolas" FontSize="12" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" AcceptsReturn="True" TextWrapping="NoWrap"/>
+                        </DockPanel>
+                    </Grid>
                 </DockPanel>
             </Border>
         </Border>
 
-        <!-- Nakładka: konfiguracja VS Code -->
+        <!-- NakĹ‚adka: opis modelu z Hugging Face -->
+        <Border Grid.ColumnSpan="2" Background="#B0000000"
+                Visibility="{Binding SelectedCatalogItem.IsHfDescriptionOpen, Converter={x:Static local:BoolToVisibility.Instance}, FallbackValue=Collapsed}">
+            <Border Background="{StaticResource BgPanel}" CornerRadius="12" Margin="60,30" MaxWidth="760"
+                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" VerticalAlignment="Stretch">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="16,14,16,10">
+                        <Button DockPanel.Dock="Right" Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnClose}" Padding="12,6"
+                                Command="{Binding CloseHfDescriptionCommand}"/>
+                        <TextBlock Text="{Binding SelectedCatalogItem.Title}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <ScrollViewer Margin="16,0,16,14" VerticalScrollBarVisibility="Auto">
+                        <TextBlock Text="{Binding SelectedCatalogItem.HfDescription}" TextWrapping="Wrap" LineHeight="20"/>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Border>
+        <!-- NakĹ‚adka: konfiguracja VS Code -->
         <Border Grid.ColumnSpan="2" Background="#80000000"
                 Visibility="{Binding IsVSCodeConfigOpen, Converter={x:Static local:BoolToVisibility.Instance}}">
             <Border Background="{StaticResource BgPanel}" CornerRadius="12" Margin="60,30" MaxWidth="720"
@@ -479,7 +531,7 @@
             </Border>
         </Border>
 
-        <!-- Nakładka: ładowanie modelu -->
+        <!-- NakĹ‚adka: Ĺ‚adowanie modelu -->
         <Border Grid.ColumnSpan="2" Background="#B0000000"
                 Visibility="{Binding IsModelLoading, Converter={x:Static local:BoolToVisibility.Instance}}">
             <Border Background="{StaticResource BgPanel}" CornerRadius="12" Padding="32,24"

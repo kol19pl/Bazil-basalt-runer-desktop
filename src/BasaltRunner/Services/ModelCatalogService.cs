@@ -2,18 +2,44 @@ using System.IO;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace BasaltRunner.Services;
 
 public record CatalogFile(string FileName, long Size);
 
-public record CatalogItem(string RepoId, string Title, string DescriptionKey, string DetailsKey)
+/// <summary>Wspólny interfejs pozycji katalogu — statyczna (lokalizowana) i dynamiczna (z Hugging Face).</summary>
+public interface ICatalogEntry
+{
+    string RepoId { get; }
+    string Title { get; }
+    string Description { get; }
+    string Details { get; }
+    /// <summary>True dla modeli zalecanych (wydawca jesdga) — na górze listy katalogu.</summary>
+    bool IsRecommended { get; }
+    long Downloads { get; }
+    long Likes { get; }
+}
+
+public record CatalogItem(string RepoId, string Title, string DescriptionKey, string DetailsKey) : ICatalogEntry
 {
     /// <summary>Opis tłumaczony leniwie — zmiana języka od razu odświeża widok.</summary>
     public string Description => Localization.Loc.T(DescriptionKey);
     public string Details => Localization.Loc.T(DetailsKey);
+    public bool IsRecommended => RepoId.StartsWith("jesdga/", StringComparison.OrdinalIgnoreCase);
+    public long Downloads => 0;
+    public long Likes => 0;
 }
 
+/// <summary>Pozycja katalogu pobrana dynamicznie z Hugging Face (statystyki, zalecane wg wydawcy).</summary>
+public sealed record HfCatalogEntry(string RepoId, string Title, string? BaseModel, long Downloads, long Likes) : ICatalogEntry
+{
+    public bool IsRecommended => RepoId.StartsWith("jesdga/", StringComparison.OrdinalIgnoreCase);
+    public string Description => string.IsNullOrWhiteSpace(BaseModel)
+        ? Localization.Loc.T("CatDynamicDesc")
+        : Localization.Loc.F("CatDynamicBaseModel", BaseModel);
+    public string Details => Localization.Loc.T("CatDynamicDetails");
+}
 public class ModelCatalogService(HttpClient http)
 {
     /// <summary>Opisy katalogu pod klucze lokalizacyjne (tłumaczone w locie wg bieżącego języka).</summary>
@@ -43,6 +69,71 @@ public class ModelCatalogService(HttpClient http)
             "CatErnieDesc", "CatErnieDetails"),
     ];
 
+    /// <summary>Pobiera dynamiczny katalog modeli z Hugging Face (search=basalt, malejąco wg pobrań).
+    /// Modele wydawcy jesdga trafiają na początek listy jako zalecane.</summary>
+    public async Task<List<ICatalogEntry>> FetchCatalogAsync(CancellationToken ct = default)
+    {
+        var json = await http.GetFromJsonAsync<JsonElement>(
+            "https://huggingface.co/api/models?search=basalt&limit=100&sort=downloads&direction=-1", ct);
+        var entries = new List<HfCatalogEntry>();
+        if (json.ValueKind != JsonValueKind.Array) return entries.Cast<ICatalogEntry>().ToList();
+        foreach (var el in json.EnumerateArray())
+        {
+            var id = el.TryGetProperty("id", out var idEl) ? idEl.GetString() : null;
+            if (string.IsNullOrWhiteSpace(id)) continue;
+            long downloads = el.TryGetProperty("downloads", out var dEl) && dEl.ValueKind == JsonValueKind.Number ? dEl.GetInt64() : 0;
+            long likes = el.TryGetProperty("likes", out var lEl) && lEl.ValueKind == JsonValueKind.Number ? lEl.GetInt64() : 0;
+            string? baseModel = null;
+            if (el.TryGetProperty("cardData", out var card) && card.ValueKind == JsonValueKind.Object
+                && card.TryGetProperty("base_model", out var bm) && bm.ValueKind == JsonValueKind.String)
+                baseModel = bm.GetString();
+            entries.Add(new HfCatalogEntry(id, id.Contains('/') ? id[(id.IndexOf('/') + 1)..] : id, baseModel, downloads, likes));
+        }
+        // zalecane (jesdga) najpierw, reszta wg popularności (API już zwraca malejąco wg pobrań)
+        return entries
+            .OrderByDescending(e => e.IsRecommended)
+            .ThenByDescending(e => e.Downloads)
+            .Cast<ICatalogEntry>()
+            .ToList();
+    }
+
+    /// <summary>Pobiera opis modelu z Hugging Face (README.md) i czyści go z formatowania markdown.</summary>
+    public async Task<string> FetchReadmeAsync(string repoId, CancellationToken ct = default)
+    {
+        var url = $"https://huggingface.co/{repoId}/raw/main/README.md";
+        using var resp = await http.GetAsync(url, ct);
+        if (!resp.IsSuccessStatusCode)
+            return Localization.Loc.F("ReadmeNotFound", repoId);
+        var raw = await resp.Content.ReadAsStringAsync(ct);
+        var cleaned = CleanMarkdown(raw);
+        return string.IsNullOrWhiteSpace(cleaned)
+            ? Localization.Loc.F("ReadmeNotFound", repoId)
+            : cleaned;
+    }
+
+    /// <summary>Czyści README z Hugging Face: usuwa frontmatter YAML, obrazy, linki, tagi HTML i znaczniki markdown.</summary>
+    private static string CleanMarkdown(string raw)
+    {
+        var text = raw;
+        // frontmatter YAML na początku pliku (--- ... ---)
+        var first = text.IndexOf("---", StringComparison.Ordinal);
+        if (first == 0)
+        {
+            var second = text.IndexOf("---", 3, StringComparison.Ordinal);
+            if (second > 0) text = text[(second + 3)..];
+        }
+        text = Regex.Replace(text, @"!\[[^\]]*\]\([^)]*\)", " ");
+        text = Regex.Replace(text, @"\[([^\]]+)\]\([^)]*\)", "$1");
+        text = Regex.Replace(text, @"<[^>]+>", " ");
+        text = Regex.Replace(text, @"(?m)^\s*#{1,6}\s*", "");
+        text = Regex.Replace(text, @"(?m)^\s*[-*]\s+", "- ");
+        text = Regex.Replace(text, @"`([^`]+)`", "$1");
+        text = Regex.Replace(text, @"\*\*([^*]+)\*\*", "$1");
+        text = text.Replace("|", " ");
+        text = Regex.Replace(text, @"[ \t]+", " ");
+        text = Regex.Replace(text, @"(\s*\n\s*)+", "\n");
+        return text.Trim();
+    }
     public async Task<List<CatalogFile>> GetBasaltFilesAsync(string repoId, CancellationToken ct = default)
     {
         var json = await http.GetFromJsonAsync<JsonElement>(
