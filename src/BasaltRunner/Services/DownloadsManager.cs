@@ -99,8 +99,11 @@ public partial class DownloadsManager : ObservableObject
             else if (File.Exists(dest))
                 sizeText = SizeFormatter.Format(new FileInfo(dest).Length);
             var item = Register(DownloadKind.Model, name, dest, sizeText);
+            // akcja wznowienia: sidecar (repoId) lub fallback — dopasowanie po nazwie pliku
             if (meta is not null)
                 item.Resume = () => resumeAction(meta.RepoId, name);
+            else
+                item.Resume = () => resumeAction("", name); // pusty repoId = fallback po nazwie
             item.Status = Localization.Loc.T("DownloadInterrupted");
             try
             {
@@ -181,7 +184,6 @@ public partial class DownloadsManager : ObservableObject
         item.Status = Localization.Loc.T("DownloadCancelled");
     }
 
-    /// <summary>Podpięcie akcji wznowienia pod pozycję listy (wywoływane przy rejestracji pobierania).</summary>
     /// <summary>Usuwa z listy wszystkie zakończone pozycje (przycisk "Wyczyść zakończone").</summary>
     [RelayCommand]
     private void ClearCompleted()

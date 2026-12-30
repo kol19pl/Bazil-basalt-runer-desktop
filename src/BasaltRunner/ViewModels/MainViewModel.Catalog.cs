@@ -281,7 +281,23 @@ public partial class MainViewModel
     /// </summary>
     private async Task ResumeIncompleteAsync(string repoId, string fileName)
     {
-        var entry = Catalog.FirstOrDefault(c => string.Equals(c.RepoId, repoId, StringComparison.OrdinalIgnoreCase));
+        // repoId pusty = stary .part bez sidecar-a — szukamy wpisu po nazwie pliku
+        CatalogItemViewModel? entry = null;
+        if (!string.IsNullOrEmpty(repoId))
+            entry = Catalog.FirstOrDefault(c => string.Equals(c.RepoId, repoId, StringComparison.OrdinalIgnoreCase));
+        if (entry is null)
+        {
+            // fallback: którykolwiek wpis katalogu, który ma ten plik na liście
+            // (wczytujemy listy leniwie — bierzemy pierwszy z plikiem o tej nazwie)
+            foreach (var c in Catalog)
+            {
+                if (c.Files.Any(f => string.Equals(f.Name, fileName, StringComparison.OrdinalIgnoreCase)))
+                {
+                    entry = c;
+                    break;
+                }
+            }
+        }
         if (entry is null)
         {
             StatusText = Localization.Loc.F("ResumeSourceMissing", fileName);
