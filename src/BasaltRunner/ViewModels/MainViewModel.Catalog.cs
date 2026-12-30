@@ -287,10 +287,21 @@ public partial class MainViewModel
             entry = Catalog.FirstOrDefault(c => string.Equals(c.RepoId, repoId, StringComparison.OrdinalIgnoreCase));
         if (entry is null)
         {
-            // fallback: którykolwiek wpis katalogu, który ma ten plik na liście
-            // (wczytujemy listy leniwie — bierzemy pierwszy z plikiem o tej nazwie)
-            foreach (var c in Catalog)
+            // fallback: najpierw kandydaci pasujący po nazwie pliku (np. "Qwen4" z
+            // "Qwen4-...basalt"); listingi plików są leniwe — LoadFilesAsync pobiera je z HF.
+            // Plik może pochodzić z repo spoza statycznej listy katalogu (np.
+            // nokeepai/Qwen4-35B-A3B-Unbound-Basalt), więc gdy kandydaci po nazwie zawiodą,
+            // skanujemy pozostałe wpisy katalogu.
+            var prefix = fileName.Split('-', '.', '_')[0];
+            var ordered = Catalog
+                .Where(c => c.RepoId.Contains(prefix, StringComparison.OrdinalIgnoreCase)
+                         || c.Title.Contains(prefix, StringComparison.OrdinalIgnoreCase))
+                .Concat(Catalog.Except(Catalog
+                    .Where(c => c.RepoId.Contains(prefix, StringComparison.OrdinalIgnoreCase)
+                             || c.Title.Contains(prefix, StringComparison.OrdinalIgnoreCase))));
+            foreach (var c in ordered)
             {
+                await c.LoadFilesAsync();
                 if (c.Files.Any(f => string.Equals(f.Name, fileName, StringComparison.OrdinalIgnoreCase)))
                 {
                     entry = c;
@@ -303,8 +314,6 @@ public partial class MainViewModel
             StatusText = Localization.Loc.F("ResumeSourceMissing", fileName);
             return;
         }
-        // pobranie listy plików repozytorium (jeśli jeszcze niewczytana) i znalezienie pliku
-        await entry.LoadFilesAsync();
         var file = entry.Files.FirstOrDefault(f => string.Equals(f.Name, fileName, StringComparison.OrdinalIgnoreCase));
         if (file is null)
         {

@@ -104,11 +104,20 @@ public partial class DownloadsManager : ObservableObject
                 item.Resume = () => resumeAction(meta.RepoId, name);
             else
                 item.Resume = () => resumeAction("", name); // pusty repoId = fallback po nazwie
-            item.Status = Localization.Loc.T("DownloadInterrupted");
             try
             {
                 var partLen = new FileInfo(part).Length;
-                item.Progress = meta is { Size: > 0 } ? partLen * 100.0 / meta.Size : 0;
+                if (meta is { Size: > 0 })
+                {
+                    item.Progress = partLen * 100.0 / meta.Size;
+                    item.Status = Localization.Loc.T("DownloadInterrupted");
+                }
+                else
+                {
+                    // bez sidecar-a nie znamy pełnego rozmiaru — pokaż rozmiar części
+                    item.Progress = 0;
+                    item.Status = Localization.Loc.F("DownloadInterruptedPartial", SizeFormatter.Format(partLen));
+                }
             }
             catch { /* statystyka nie może wywrócić skanu */ }
         }

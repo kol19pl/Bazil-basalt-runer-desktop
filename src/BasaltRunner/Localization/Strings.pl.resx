@@ -374,4 +374,5 @@
 <data name="ResumeSourceMissing" xml:space="preserve"><value>Nie znaleziono źródła w katalogu: {0}. Nie można wznowić.</value></data>
 <data name="ResumeFileMissing" xml:space="preserve"><value>Nie znaleziono pliku {0} w katalogu źródła.</value></data>
 <data name="DownloadInterrupted" xml:space="preserve"><value>Przerwane — można wznowić</value></data>
+<data name="DownloadInterruptedPartial" xml:space="preserve"><value>Przerwane — pobrano {0} (nieznany pelny rozmiar)</value></data>
 </root>

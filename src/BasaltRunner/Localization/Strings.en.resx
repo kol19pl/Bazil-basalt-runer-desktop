@@ -374,4 +374,5 @@
 <data name="ResumeSourceMissing" xml:space="preserve"><value>Source not found in catalog: {0}. Cannot resume.</value></data>
 <data name="ResumeFileMissing" xml:space="preserve"><value>File {0} not found in the source catalog.</value></data>
 <data name="DownloadInterrupted" xml:space="preserve"><value>Interrupted — can be resumed</value></data>
+<data name="DownloadInterruptedPartial" xml:space="preserve"><value>Interrupted — {0} downloaded (full size unknown)</value></data>
 </root>
