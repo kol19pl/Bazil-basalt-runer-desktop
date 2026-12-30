@@ -354,4 +354,9 @@
 <data name="BtnClearCompleted" xml:space="preserve"><value>Wyczyść zakończone</value></data>
 <data name="NavDownloads" xml:space="preserve"><value>Menedżer pobierania</value></data>
 <data name="DownloadFailed" xml:space="preserve"><value>Pobieranie nie powiodło się</value></data>
+<data name="JsonEditorInvalidSave" xml:space="preserve"><value>Nie można zapisać — popraw najpierw błędy składni JSON.</value></data>
+<data name="JsonEditorInvalid" xml:space="preserve"><value>Nieprawidłowy JSON: {0}</value></data>
+<data name="BtnFormatJson" xml:space="preserve"><value>Sformatuj</value></data>
+<data name="HintFilterTooltip" xml:space="preserve"><value>Filtruj podpowiedzi — wpisuj, aby zawęzić listę kluczy.</value></data>
+<data name="HintInJsonBadge" xml:space="preserve"><value>W JSON-ie</value></data>
 </root>

@@ -366,4 +366,9 @@
 <data name="BtnClearCompleted" xml:space="preserve"><value>Clear completed</value></data>
 <data name="NavDownloads" xml:space="preserve"><value>Download manager</value></data>
 <data name="DownloadFailed" xml:space="preserve"><value>Download failed</value></data>
+<data name="JsonEditorInvalidSave" xml:space="preserve"><value>Cannot save — fix JSON syntax errors first.</value></data>
+<data name="JsonEditorInvalid" xml:space="preserve"><value>Invalid JSON: {0}</value></data>
+<data name="BtnFormatJson" xml:space="preserve"><value>Format</value></data>
+<data name="HintFilterTooltip" xml:space="preserve"><value>Filter hints — type to narrow the key list.</value></data>
+<data name="HintInJsonBadge" xml:space="preserve"><value>In JSON</value></data>
 </root>

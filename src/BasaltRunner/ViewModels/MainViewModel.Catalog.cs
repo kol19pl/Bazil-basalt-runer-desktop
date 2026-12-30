@@ -183,6 +183,9 @@ public partial class MainViewModel
                 ? System.Text.Json.JsonSerializer.Serialize(existing, AppSettings.JsonOptions)
                 : Services.ModelConfigService.ToJson(model);
         }
+        // helper edytora: nowa treść + stan kart podpowiedzi + wyczyszczony filtr
+        JsonEditor.Json = ModelConfigJson;
+        JsonEditor.HintFilter = "";
         LoadProfiles(model);
         IsSettingsEditorOpen = true;
     }
@@ -191,6 +194,12 @@ public partial class MainViewModel
     private void SaveModelSettings()
     {
         if (SelectedModel is null) return;
+        // walidacja na bieżąco już pokazałaby błąd, ale blokujemy zapis też tutaj
+        if (!string.IsNullOrEmpty(JsonEditor.ValidationError))
+        {
+            StatusText = Localization.Loc.T("JsonEditorInvalidSave");
+            return;
+        }
         // save JSON editor content to per-model config file
         try
         {
@@ -251,15 +260,18 @@ public partial class MainViewModel
         "expert-profile",
     ];
 
-    /// <summary>Podpowiedzi parametrów — teksty z zasobów (lokalizowane, odświeżane przy zmianie języka).</summary>
-    public ObservableCollection<ParamHint> ParamHints { get; } = [];
+    /// <summary>
+    /// Podpowiedzi parametrów widoczne w edytorze — to samo co JsonEditor.FilteredHints
+    /// (filtr autocomplete); teksty z zasobów, odświeżane przy zmianie języka.
+    /// </summary>
+    public ObservableCollection<ParamHint> ParamHints => JsonEditor.FilteredHints;
 
     /// <summary>Przebudowuje listę podpowiedzi z bieżąco wybranym językiem.</summary>
     private void RebuildParamHints()
     {
-        ParamHints.Clear();
-        foreach (var key in ParamHintKeys)
-            ParamHints.Add(new ParamHint(key, Localization.Loc.T("Hint_" + key.Replace('-', '_'))));
+        // ParamHints to JsonEditor.FilteredHints — wystarczy odświeżyć teksty i stan kart
+        JsonEditor.RefreshHints();
+        JsonEditor.UpdateHintStatesPublic();
     }
 
     /// <summary>Saves the JSON editor content to the per-model config file.</summary>
@@ -267,6 +279,11 @@ public partial class MainViewModel
     private void SaveModelConfigJson()
     {
         if (SelectedModel is null) return;
+        if (!string.IsNullOrEmpty(JsonEditor.ValidationError))
+        {
+            StatusText = Localization.Loc.T("JsonEditorInvalidSave");
+            return;
+        }
         try
         {
             var config = Services.ModelConfigService.Parse(ModelConfigJson);

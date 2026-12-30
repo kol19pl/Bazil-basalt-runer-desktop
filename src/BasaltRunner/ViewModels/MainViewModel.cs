@@ -36,6 +36,8 @@ public partial class MainViewModel : ObservableObject
     private readonly BasaltServerService _server = new();
     /// <summary>Globalny menedżer pobrań (model + silnik) — zakładka "Menedżer pobierania".</summary>
     public Services.DownloadsManager Downloads { get; } = new();
+    /// <summary>Helper edytora JSON w oknie ustawień modelu (walidacja, klikalne podpowiedzi, formatowanie).</summary>
+    public JsonEditorHelper JsonEditor { get; } = new();
     private CancellationTokenSource? _cts;
     /// <summary>CTS pobierania silnika.</summary>
     private CancellationTokenSource? _engineDownloadCts;
@@ -394,4 +396,14 @@ public partial class ProfileItemViewModel(ConfigProfile profile, ModelEntry mode
 }
 
 /// <summary>Single parameter hint row in the settings editor left panel.</summary>
-public record ParamHint(string Key, string Hint);
+public partial class ParamHint(string key, string hint) : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
+{
+    public string Key { get; } = key;
+
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    private string _hint = hint;
+
+    /// <summary>Klucz już obecny w bieżącym JSON-ie edytora (badge na karcie).</summary>
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
+    private bool _isPresent;
+}

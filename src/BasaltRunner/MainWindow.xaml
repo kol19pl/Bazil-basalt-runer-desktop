@@ -505,26 +505,76 @@
                             <ColumnDefinition Width="8"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <!-- Left: parameter hints -->
-                        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
-                            <ItemsControl ItemsSource="{Binding ParamHints}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border Margin="0,0,0,6" CornerRadius="6" Padding="8,6" Background="{StaticResource BgCard}">
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding Key}" FontFamily="Consolas" FontSize="12" Foreground="#7AA2F7"/>
-                                                <TextBlock Text="{Binding Hint}" Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                                            </StackPanel>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
-                        <!-- Right: JSON editor -->
+                        <!-- Left: parameter hints (klik = wstaw klucz; filtr = autocomplete) -->
+                        <DockPanel Grid.Column="0">
+                            <TextBox DockPanel.Dock="Top" Margin="0,0,0,6" Padding="6,4" FontSize="11"
+                                     Text="{Binding JsonEditor.HintFilter, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=HintFilterTooltip}"/>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding ParamHints}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Margin="0,0,0,6" CornerRadius="6" Padding="8,6" Background="{StaticResource BgCard}" Cursor="Hand"
+                                                    local:BorderInput.SelectCommand="{Binding DataContext.JsonEditor.InsertHintCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    local:BorderInput.CommandParameter="{Binding}">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="BorderBrush" Value="Transparent"/>
+                                                        <Setter Property="BorderThickness" Value="1"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsPresent}" Value="True">
+                                                                <Setter Property="BorderBrush" Value="#3FB950"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <StackPanel>
+                                                    <DockPanel>
+                                                        <Border DockPanel.Dock="Right" Background="#1C3A24" CornerRadius="4" Padding="6,1" Margin="6,0,0,0"
+                                                                Visibility="{Binding IsPresent, Converter={x:Static local:BoolToVisibility.Instance}}">
+                                                            <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=HintInJsonBadge}" FontSize="9" Foreground="{StaticResource Accent}"/>
+                                                        </Border>
+                                                        <TextBlock Text="{Binding Key}" FontFamily="Consolas" FontSize="12" Foreground="#7AA2F7"/>
+                                                    </DockPanel>
+                                                    <TextBlock Text="{Binding Hint}" Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </DockPanel>
+                        <!-- Right: JSON editor + walidacja + formatowanie -->
                         <DockPanel Grid.Column="2">
-                            <TextBlock DockPanel.Dock="Top" Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=JsonEditorLabel}" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                                <Button DockPanel.Dock="Right" Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnFormatJson}" Padding="8,3" Margin="6,0,0,0" FontSize="11"
+                                        Command="{Binding JsonEditor.FormatJsonCommand}"/>
+                                <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=JsonEditorLabel}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <!-- wybór wartości dla kluczy enum -->
+                            <Border DockPanel.Dock="Top" Background="{StaticResource BgCard}" CornerRadius="6" Padding="8,6" Margin="0,0,0,6"
+                                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                                    Visibility="{Binding JsonEditor.EnumPickerKey, Converter={x:Static local:NullToVisibility.Instance}}">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="{Binding JsonEditor.EnumPickerKey, StringFormat={}{0}: }" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center"/>
+                                    <ItemsControl ItemsSource="{Binding JsonEditor.EnumPickerOptions}">
+                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Content="{Binding}" Padding="8,3" Margin="0,0,6,0" FontSize="11"
+                                                        Command="{Binding DataContext.JsonEditor.PickEnumValueCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </DockPanel>
+                            </Border>
                             <TextBlock DockPanel.Dock="Bottom" Margin="0,6,0,0" TextWrapping="Wrap" Style="{StaticResource Muted}" FontSize="11" Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=ModelConfigJsonHint}"/>
-                            <TextBox Text="{Binding ModelConfigJson, UpdateSourceTrigger=PropertyChanged}" FontFamily="Consolas" FontSize="12" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" AcceptsReturn="True" TextWrapping="NoWrap"/>
+                            <!-- błąd walidacji na bieżąco -->
+                            <TextBlock DockPanel.Dock="Bottom" Margin="0,4,0,0" TextWrapping="Wrap" FontSize="11" Foreground="#E85D5D"
+                                       Text="{Binding JsonEditor.ValidationError}"
+                                       Visibility="{Binding JsonEditor.ValidationError, Converter={x:Static local:NullToVisibility.Instance}}"/>
+                            <TextBox Text="{Binding JsonEditor.Json, UpdateSourceTrigger=PropertyChanged}" FontFamily="Consolas" FontSize="12" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" AcceptsReturn="True" TextWrapping="NoWrap"/>
                         </DockPanel>
                     </Grid>
                 </DockPanel>
