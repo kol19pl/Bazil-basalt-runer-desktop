@@ -11,4 +11,5 @@ public enum MainWindowTab
     Models = 1,
     Settings = 3,
     Monitor = 4,
+    Downloads = 5,
 }

@@ -359,4 +359,11 @@
 <data name="Hint_top_p" xml:space="preserve"><value>0.0–1.0 — nucleus sampling</value></data>
 <data name="Hint_video_max_tokens" xml:space="preserve"><value>Maks. tokenów wideo (wymaga vision + FFmpeg)</value></data>
 <data name="Hint_vision" xml:space="preserve"><value>Nr GPU (sidecar) | "cpu" | "dynamic" — obsługa obrazów/wideo</value></data>
+<data name="DownloadsHint" xml:space="preserve"><value>Pobieranie modeli i silnika; przerwane pobrania można wznawiać.</value></data>
+<data name="BtnResume" xml:space="preserve"><value>Wznów</value></data>
+<data name="EngineDownloadName" xml:space="preserve"><value>Silnik {0}</value></data>
+<data name="DownloadsEmpty" xml:space="preserve"><value>Brak pobrań — rozpocznij pobieranie z katalogu modeli lub ustawień.</value></data>
+<data name="BtnClearCompleted" xml:space="preserve"><value>Wyczyść zakończone</value></data>
+<data name="NavDownloads" xml:space="preserve"><value>Menedżer pobierania</value></data>
+<data name="DownloadFailed" xml:space="preserve"><value>Pobieranie nie powiodło się</value></data>
 </root>

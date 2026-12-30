@@ -286,12 +286,38 @@ public partial class MainViewModel
                 StatusText = Localization.Loc.T("NoWindowsArchive");
                 return;
             }
+            // śledzenie w menedżerze pobierań: wiersz postępu silnika w zakładce "Menedżer pobierania"
+            var engineTrackPath = Path.Combine(Path.GetTempPath(), $"basalt-engine-{release.TagName}.zip");
+            var trackItem = Downloads.Register(Services.DownloadKind.Engine,
+                Localization.Loc.F("EngineDownloadName", release.TagName), engineTrackPath,
+                release.Size > 0 ? SizeFormatter.Format(release.Size) : "");
+            trackItem.Resume = null; // archiwum silnika nie ma wznowienia z .part
+            Downloads.MarkActive(engineTrackPath, true);
             var progress = new Progress<(int pct, string msg)>(t =>
             {
                 StatusText = t.msg;
                 DownloadProgress = t.pct;
+                Downloads.ReportProgress(engineTrackPath, t.pct, t.msg);
             });
-            await _engineService.DownloadAndExtractAsync(release, _settings.EngineDir, progress, ct);
+            try
+            {
+                await _engineService.DownloadAndExtractAsync(release, _settings.EngineDir, progress, ct);
+                Downloads.MarkCompleted(engineTrackPath);
+            }
+            catch (OperationCanceledException)
+            {
+                Downloads.MarkCancelled(engineTrackPath);
+                throw;
+            }
+            catch (Exception)
+            {
+                Downloads.MarkError(engineTrackPath, Localization.Loc.T("DownloadFailed"));
+                throw;
+            }
+            finally
+            {
+                Downloads.MarkActive(engineTrackPath, false);
+            }
             _settings.EngineVersion = release.TagName;
             _settings.EngineSourceRepo = source.Repo;
             Persist();

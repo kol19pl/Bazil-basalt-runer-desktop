@@ -79,7 +79,7 @@ public partial class MainViewModel
             SelectedCatalogItem = null; // nie zostawiaj zaznaczenia na starym VM po Clear()
             Catalog.Clear();
             foreach (var e in entries)
-                Catalog.Add(new CatalogItemViewModel(e, _catalogService, _modelsDir));
+                Catalog.Add(new CatalogItemViewModel(e, _catalogService, _modelsDir, Downloads));
             CatalogStatus = "";
             // przywróć zaznaczenie, jeśli model nadal jest na liście
             if (selected is not null)

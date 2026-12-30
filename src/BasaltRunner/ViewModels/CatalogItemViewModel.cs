@@ -57,7 +57,7 @@ public partial class CatalogFileViewModel(CatalogFile file, CatalogItemViewModel
     }
 }
 
-public partial class CatalogItemViewModel(ICatalogEntry item, ModelCatalogService catalog, string modelsDir) : ObservableObject
+public partial class CatalogItemViewModel(ICatalogEntry item, ModelCatalogService catalog, string modelsDir, DownloadsManager downloads) : ObservableObject
 {
     public ICatalogEntry Item { get; } = item;
     public string RepoId => Item.RepoId;
@@ -66,6 +66,8 @@ public partial class CatalogItemViewModel(ICatalogEntry item, ModelCatalogServic
     public string Details => Item.Details;
     public string HfUrl => $"https://huggingface.co/{Item.RepoId}";
     public string ModelsDir { get; set; } = modelsDir;
+    /// <summary>Globalny menedżer pobrań — wiersze postępu i wznawianie w zakładce "Menedżer pobierania".</summary>
+    public DownloadsManager Downloads { get; } = downloads;
 
     /// <summary>True dla modeli zalecanych (wydawca jesdga) — odznaka na liście katalogu.</summary>
     public bool IsRecommended => Item.IsRecommended;
@@ -166,6 +168,10 @@ public partial class CatalogItemViewModel(ICatalogEntry item, ModelCatalogServic
         file.Progress = 0;
         var cts = new CancellationTokenSource();
         _downloadCts[file] = cts;
+        // śledzenie w menedżerze pobierań: wiersz postępu + wznawianie z .part
+        var item = Downloads.Register(Services.DownloadKind.Model, file.Name, file.DestPath, file.SizeText);
+        item.Resume = () => DownloadAsync(file);
+        Downloads.MarkActive(file.DestPath, true);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, cts.Token);
         try
         {
@@ -173,23 +179,28 @@ public partial class CatalogItemViewModel(ICatalogEntry item, ModelCatalogServic
             {
                 file.Progress = t.pct;
                 if (t.speed.Length > 0) file.Status = $"{t.pct:0}% — {t.speed}";
+                Downloads.ReportProgress(file.DestPath, t.pct, file.Status);
             });
             await catalog.DownloadFileAsync(Item.RepoId, file.File, file.DestPath, progress, linked.Token);
             file.Status = Localization.Loc.T("Downloaded");
             file.Progress = 100;
             file.IsDownloaded = true;
+            Downloads.MarkCompleted(file.DestPath);
         }
         catch (OperationCanceledException)
         {
             file.Status = Localization.Loc.T("DownloadCancelled");
+            Downloads.MarkCancelled(file.DestPath);
         }
         catch (Exception ex)
         {
             file.Status = Localization.Loc.F("ErrorPrefix", ex.Message);
+            Downloads.MarkError(file.DestPath, file.Status);
         }
         finally
         {
             file.IsDownloading = false;
+            Downloads.MarkActive(file.DestPath, false);
             if (_downloadCts.Remove(file, out var old)) old.Dispose();
         }
     }

@@ -34,6 +34,8 @@ public partial class MainViewModel : ObservableObject
     private readonly ModelCatalogService _catalogService = new(SharedHttp);
     private readonly AppUpdateService _appUpdateService = new(SharedHttp);
     private readonly BasaltServerService _server = new();
+    /// <summary>Globalny menedżer pobrań (model + silnik) — zakładka "Menedżer pobierania".</summary>
+    public Services.DownloadsManager Downloads { get; } = new();
     private CancellationTokenSource? _cts;
     /// <summary>CTS pobierania silnika.</summary>
     private CancellationTokenSource? _engineDownloadCts;
@@ -112,7 +114,7 @@ public partial class MainViewModel : ObservableObject
             string.Equals(s.Repo, _settings.EngineSourceRepo, StringComparison.OrdinalIgnoreCase)) ?? EngineSources[0];
         // katalog startuje listą statyczną (fallback offline); RefreshCatalogAsync podmienia ją na dynamiczną z HF
         foreach (var item in ModelCatalogService.Catalog)
-            Catalog.Add(new CatalogItemViewModel(item, _catalogService, _modelsDir));
+            Catalog.Add(new CatalogItemViewModel(item, _catalogService, _modelsDir, Downloads));
         _server.LogReceived += line => AppendLog(line);
         _server.Stopped += () =>
         {
@@ -194,6 +196,7 @@ public partial class MainViewModel : ObservableObject
     public bool IsCatalogTab => SelectedTab == MainWindowTab.Catalog && SelectedCatalogItem is null;
     public bool IsModelsTab => SelectedTab == MainWindowTab.Models && SelectedCatalogItem is null;
     public bool IsSettingsTab => SelectedTab == MainWindowTab.Settings && SelectedCatalogItem is null;
+    public bool IsDownloadsTab => SelectedTab == MainWindowTab.Downloads && SelectedCatalogItem is null;
 
     /// <summary>[SelectedCatalogItem, SelectedTab] dla konwertera PaneVisibility.</summary>
     public object[] MultiPaneState => [SelectedCatalogItem!, SelectedTab];
@@ -221,6 +224,7 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(IsCatalogTab));
         OnPropertyChanged(nameof(IsModelsTab));
         OnPropertyChanged(nameof(IsSettingsTab));
+        OnPropertyChanged(nameof(IsDownloadsTab));
         OnPropertyChanged(nameof(MultiPaneState));
     }
 

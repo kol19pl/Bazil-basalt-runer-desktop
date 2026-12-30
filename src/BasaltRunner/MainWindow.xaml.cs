@@ -47,7 +47,8 @@ public class PaneVisibility : IMultiValueConverter
         var visible = mode switch
         {
             "detail" => item is not null,
-            "content" => item is null && tab is >= 0 and <= 3,
+            // content = zakładki trestronicowe 0-3 i 5 (monitor 4 renderuje się osobno)
+            "content" => item is null && (tab is >= 0 and <= 3 || tab == 5),
             "monitor" => tab == 4,
             _ => false,
         };

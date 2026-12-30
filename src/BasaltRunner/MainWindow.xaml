@@ -71,6 +71,12 @@
                             Background="{Binding IsSettingsTab, Converter={x:Static local:BoolToBrush.Instance}}">
                         <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=NavSettings}"/>
                     </Border>
+                    <Border CornerRadius="8" Padding="14,8" Margin="2,4" Cursor="Hand"
+                            local:BorderInput.SelectCommand="{Binding SelectTabCommand}"
+                            local:BorderInput.CommandParameter="5"
+                            Background="{Binding IsDownloadsTab, Converter={x:Static local:BoolToBrush.Instance}}">
+                        <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=NavDownloads}"/>
+                    </Border>
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -373,6 +379,40 @@
                                           SelectionChanged="LanguageCombo_SelectionChanged"/>
                             </StackPanel>
                         </Border>
+                    </StackPanel>
+
+                    <!-- Menedżer pobierania -->
+                    <StackPanel Visibility="{Binding IsDownloadsTab, Converter={x:Static local:BoolToVisibility.Instance}}">
+                        <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=NavDownloads}" FontSize="18" FontWeight="Bold" Margin="0,0,0,4"/>
+                        <DockPanel Margin="0,0,0,10">
+                            <Button DockPanel.Dock="Right" Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnClearCompleted}" Padding="10,4"
+                                    Command="{Binding Downloads.ClearCompletedCommand}"/>
+                            <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=DownloadsHint}" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=DownloadsEmpty}" Style="{StaticResource Muted}"
+                                   Visibility="{Binding Downloads.Items.Count, Converter={x:Static local:CountToVisibility.Instance}}"/>
+                        <ItemsControl ItemsSource="{Binding Downloads.Items}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{StaticResource BgCard}" CornerRadius="10" Padding="12" Margin="0,4"
+                                            BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Content="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnResume}" Padding="10,4" Margin="8,0,0,0"
+                                                        Command="{Binding ResumeCommand}"
+                                                        Visibility="{Binding CanResume, Converter={x:Static local:BoolToVisibility.Instance}}"/>
+                                                <TextBlock Text="{Binding Name}" Style="{StaticResource CardTitle}" TextTrimming="CharacterEllipsis"/>
+                                            </DockPanel>
+                                            <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" Height="6" Margin="0,6,0,4"/>
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" Style="{StaticResource Muted}" FontSize="11"/>
+                                                <TextBlock Text="{Binding Status}" Style="{StaticResource Muted}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </StackPanel>
                 </Grid>
             </ScrollViewer>
