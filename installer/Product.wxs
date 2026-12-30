@@ -8,9 +8,9 @@
            Language="1033"
            Codepage="65001">
 
-    <SummaryInformation Description="Bazil-basalt-runer â€” menedĹĽer silnika inferencyjnego Basalt" />
+    <SummaryInformation Description="Bazil-basalt-runer — menedżer silnika inferencyjnego Basalt" />
 
-    <MajorUpgrade DowngradeErrorMessage="Zainstalowano nowszÄ… wersjÄ™ aplikacji." />
+    <MajorUpgrade DowngradeErrorMessage="Zainstalowano nowszą wersję aplikacji." />
     <MediaTemplate EmbedCab="yes" />
 
     <StandardDirectory Id="LocalAppDataFolder">
@@ -38,7 +38,7 @@
       </Component>
     </DirectoryRef>
 
-    <!-- Satitarne assembly z tĹ‚umaczeniami â€” bez nich aplikacja crashuje przy starcie (MissingManifestResourceException) -->
+    <!-- Satitarne assembly z tłumaczeniami — bez nich aplikacja crashuje przy starcie (MissingManifestResourceException) -->
     <DirectoryRef Id="SatellitePl">
       <Component Id="SatellitePlComponent" Guid="c3d4e5f6-a7b8-4c9d-0e1f-2a3b4c5d6e7f">
         <File Id="ResourcesPlDll" Source="publish\pl\Bazil-basalt-runer.resources.dll" />
@@ -55,7 +55,7 @@
       <Component Id="Shortcut" Guid="b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e">
         <Shortcut Id="ApplicationStartMenuShortcut"
                   Name="Bazil-basalt-runer"
-                  Description="MenedĹĽer silnika Basalt"
+                  Description="Menedżer silnika Basalt"
                   Target="[INSTALLFOLDER]Bazil-basalt-runer.exe"
                   WorkingDirectory="INSTALLFOLDER"
                   Icon="AppIcon"
@@ -65,7 +65,7 @@
       </Component>
     </DirectoryRef>
 
-    <!-- Uruchomienie aplikacji po zakończeniu instalacji -->
+    <!-- Uruchomienie aplikacji po zako�czeniu instalacji -->
     <CustomAction Id="LaunchApp" Directory="INSTALLFOLDER" ExeCommand="[INSTALLFOLDER]Bazil-basalt-runer.exe" Execute="deferred" Return="ignore" Impersonate="yes" />
 
     <InstallExecuteSequence>

@@ -41,6 +41,9 @@ public partial class App : Application
         if (e.ExceptionObject is Exception ex) LogCrash(ex);
     }
 
+    /// <summary>Maksymalny rozmiar crash.log — powyżej tego rotujemy do crash.log.1.</summary>
+    private const long MaxCrashLogBytes = 1_048_576;
+
     private static void LogCrash(Exception ex)
     {
         try
@@ -48,6 +51,18 @@ public partial class App : Application
             var dir = Models.AppSettings.DataDirSafe();
             Directory.CreateDirectory(dir);
             var path = Path.Combine(dir, "crash.log");
+            // rotacja: stary log > 1 MB archiwizujemy jako crash.log.1 (nadpisując poprzedni)
+            try
+            {
+                var info = new FileInfo(path);
+                if (info.Exists && info.Length > MaxCrashLogBytes)
+                {
+                    var archived = path + ".1";
+                    File.Delete(archived);
+                    info.MoveTo(archived);
+                }
+            }
+            catch { /* rotacja nie może wywrócić logowania */ }
             File.AppendAllText(path, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex}{Environment.NewLine}{Environment.NewLine}");
         }
         catch { /* log awarii nie może sam wywrócić aplikacji */ }

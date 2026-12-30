@@ -25,42 +25,9 @@ public partial class MainViewModel
         var toServe = SelectedModel is not null ? [SelectedModel] : Models.ToList();
         foreach (var m in toServe)
         {
-            // ścieżka względem folderu silnika, jeśli plik leży w nim lub pod nim
-            var rel = m.Path;
-            if (Path.IsPathRooted(rel))
-            {
-                var engineFull = Path.GetFullPath(_settings.EngineDir);
-                var full = Path.GetFullPath(rel);
-                // prefiks z separatorem, żeby nie pasować do np. "...\engine2"
-                if (full.StartsWith(engineFull + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                    rel = Path.GetRelativePath(engineFull, full);
-            }
-            config.Models.Add(new EngineModelConfig
-            {
-                Path = rel.Replace('\\', '/'),
-                Alias = string.IsNullOrWhiteSpace(m.Alias) ? Path.GetFileNameWithoutExtension(m.Path) : m.Alias,
-                Gpu = m.Gpu,
-                GpuMode = m.GpuMode,
-                Kv = m.Kv,
-                MaxContext = m.MaxContext,
-                MaxRunning = m.MaxRunning,
-                Vision = m.Vision,
-                IdleSleep = m.IdleSleep,
-                MinFreeVramMib = m.MinFreeVramMib,
-                KvPool = m.KvPool,
-                VideoMaxTokens = m.VideoMaxTokens,
-                IdleUnload = m.IdleUnload,
-                Grammar = m.Grammar,
-                ReasoningEffort = m.ReasoningEffort,
-                ThinkingLoopTokens = m.ThinkingLoopTokens,
-                ReasoningWrapUp = m.ReasoningWrapUp,
-                Temperature = m.Temperature,
-                TopP = m.TopP,
-                TopK = m.TopK,
-                MinP = m.MinP,
-                RepetitionPenalty = m.RepetitionPenalty,
-                PenaltyLastN = m.PenaltyLastN,
-            });
+            // wspólny mapper — jedyne miejsce mapowania ModelEntry na EngineModelConfig
+            config.Models.Add(Services.EngineModelMapper.Map(m,
+                Services.EngineModelMapper.RelativePath(m.Path, _settings.EngineDir)));
         }
         // merge per-model config files (basalt_<alias>_config.json) if they exist
         foreach (var m in toServe)

@@ -71,6 +71,7 @@ public partial class MainViewModel : ObservableObject
         Localization.Loc.Changed += RaiseLocalizedProperties;
         // porządki po poprzednich aktualizacjach (pobrane, ale niezainstalowane pliki MSI)
         AppUpdateService.CleanupStaleDownloads();
+        RebuildParamHints();
         foreach (var m in _settings.Models)
         {
             // Capabilities jest [JsonIgnore] — po odczycie z settings.json jest null.
@@ -154,6 +155,8 @@ public partial class MainViewModel : ObservableObject
         if (!string.IsNullOrEmpty(RecommendedEngineText)) _ = RefreshRecommendedEngineAsync();
         // etykiety źródeł silnika są tłumaczone leniwie — odśwież listę w combie
         OnPropertyChanged(nameof(EngineSources));
+        // podpowiedzi parametrów w edytorze ustawień — przebuduj z nowym językiem
+        RebuildParamHints();
         foreach (var item in Catalog) item.RaiseLocalizedProperties();
         foreach (var m in Models) m.RefreshContextInfo();
     }

@@ -45,7 +45,7 @@
                             Visibility="{Binding IsLogPanelOpen, Converter={x:Static local:BoolInverter.Instance}}"/>
                 </StackPanel>
 
-                <!-- Nawigacja: zakĹ‚adka Monitor jako pierwsza pozycja -->
+                <!-- Nawigacja: zakładka Monitor jako pierwsza pozycja -->
                 <StackPanel Margin="8,0">
                     <Border CornerRadius="8" Padding="14,8" Margin="2,4" Cursor="Hand"
                             local:BorderInput.SelectCommand="{Binding SelectMonitorCommand}"
@@ -75,14 +75,14 @@
             </DockPanel>
         </Border>
 
-        <!-- Prawa czÄ™Ĺ›Ä‡: treĹ›Ä‡ lub monitor + panel logĂłw na dole -->
+        <!-- Prawa część: treść lub monitor + panel logów na dole -->
         <Grid Grid.Column="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
             <Grid Grid.Row="0">
-            <!-- SzczegĂłĹ‚y wybranego modelu -->
+            <!-- Szczegóły wybranego modelu -->
             <ScrollViewer Margin="16">
                 <ScrollViewer.Visibility>
                     <MultiBinding ConverterParameter="detail" Converter="{x:Static local:PaneVisibility.Instance}">
@@ -230,7 +230,7 @@
                                     <Border Background="{StaticResource BgCard}" CornerRadius="10" Padding="12" Margin="0,4"
                                             BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
                                         <DockPanel>
-                                            <Button DockPanel.Dock="Right" Content="âš™" Padding="8,4" Margin="6,0,0,0"
+                                            <Button DockPanel.Dock="Right" Content="⚙" Padding="8,4" Margin="6,0,0,0"
                                                     ToolTip="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=ModelSettingsTooltip}"
                                                     Command="{Binding DataContext.OpenModelSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     CommandParameter="{Binding}"/>
@@ -377,7 +377,7 @@
                 </Grid>
             </ScrollViewer>
 
-            <!-- Monitor peĹ‚noekranowy -->
+            <!-- Monitor pełnoekranowy -->
             <Grid>
                 <Grid.Visibility>
                     <MultiBinding ConverterParameter="monitor" Converter="{x:Static local:PaneVisibility.Instance}">
@@ -397,20 +397,20 @@
                                    HorizontalAlignment="Right" VerticalAlignment="Center"/>
                     </DockPanel>
                 </Border>
-                <!-- WebView2 renderuje siÄ™ ponad treĹ›ciÄ… WPF, wiÄ™c chowamy go, gdy nad monitorem
-     jest nakĹ‚adka (konfiguracja VS Code / Ĺ‚adowanie modelu) â€” inaczej przeĹ›wituje -->
+                <!-- WebView2 renderuje się ponad treścią WPF, więc chowamy go, gdy nad monitorem
+     jest nakładka (konfiguracja VS Code / ładowanie modelu) — inaczej prześwituje -->
 <wv2:WebView2 x:Name="MonitorView" Grid.Row="1" Source="{Binding MonitorUrl}"
               Visibility="{Binding IsMonitorVisible, Converter={x:Static local:BoolToVisibility.Instance}}"/>
             </Grid>
             </Grid>
 
-            <!-- Panel logĂłw na dole okna -->
+            <!-- Panel logów na dole okna -->
             <Border Grid.Row="1" Background="{StaticResource BgPanel}"
                     BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0"
                     Visibility="{Binding IsLogPanelOpen, Converter={x:Static local:BoolToVisibility.Instance}}">
                 <DockPanel Margin="12,8,12,10">
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-                        <Button DockPanel.Dock="Right" Content="âś•" Padding="8,3" Margin="8,0,0,0"
+                        <Button DockPanel.Dock="Right" Content="✕" Padding="8,3" Margin="8,0,0,0"
                                 ToolTip="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=BtnClose}"
                                 Command="{Binding CloseLogPanelCommand}"/>
                         <TextBlock Text="{Binding Converter={x:Static loc:TrKeyConverter.Instance}, ConverterParameter=LogPanelTitle}" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -491,7 +491,7 @@
             </Border>
         </Border>
 
-        <!-- NakĹ‚adka: opis modelu z Hugging Face -->
+        <!-- Nakładka: opis modelu z Hugging Face -->
         <Border Grid.ColumnSpan="2" Background="#B0000000"
                 Visibility="{Binding SelectedCatalogItem.IsHfDescriptionOpen, Converter={x:Static local:BoolToVisibility.Instance}, FallbackValue=Collapsed}">
             <Border Background="{StaticResource BgPanel}" CornerRadius="12" Margin="60,30" MaxWidth="760"
@@ -508,7 +508,7 @@
                 </DockPanel>
             </Border>
         </Border>
-        <!-- NakĹ‚adka: konfiguracja VS Code -->
+        <!-- Nakładka: konfiguracja VS Code -->
         <Border Grid.ColumnSpan="2" Background="#80000000"
                 Visibility="{Binding IsVSCodeConfigOpen, Converter={x:Static local:BoolToVisibility.Instance}}">
             <Border Background="{StaticResource BgPanel}" CornerRadius="12" Margin="60,30" MaxWidth="720"
@@ -531,7 +531,7 @@
             </Border>
         </Border>
 
-        <!-- NakĹ‚adka: Ĺ‚adowanie modelu -->
+        <!-- Nakładka: ładowanie modelu -->
         <Border Grid.ColumnSpan="2" Background="#B0000000"
                 Visibility="{Binding IsModelLoading, Converter={x:Static local:BoolToVisibility.Instance}}">
             <Border Background="{StaticResource BgPanel}" CornerRadius="12" Padding="32,24"

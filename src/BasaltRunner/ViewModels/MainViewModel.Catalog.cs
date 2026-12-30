@@ -123,7 +123,20 @@ public partial class MainViewModel
         };
         if (dlg.ShowDialog() != true) return;
         var path = dlg.FileName;
-        var entry = new ModelEntry { Path = path, Alias = Path.GetFileNameWithoutExtension(path) };
+        // ten sam plik nie może być dodany dwa razy
+        if (Models.Any(m => string.Equals(m.Path, path, StringComparison.OrdinalIgnoreCase)))
+        {
+            StatusText = Localization.Loc.T("ModelAlreadyAdded");
+            return;
+        }
+        var alias = Path.GetFileNameWithoutExtension(path);
+        // unikalny alias — per-model config i config silnika kluczują się aliasem,
+        // duplikat mógłby trafić pod zły plik konfiguracyjny
+        var unique = alias;
+        int n = 2;
+        while (Models.Any(m => string.Equals(m.Alias ?? Path.GetFileNameWithoutExtension(m.Path), unique, StringComparison.OrdinalIgnoreCase)))
+            unique = $"{alias} ({n++})";
+        var entry = new ModelEntry { Path = path, Alias = unique };
         entry.Capabilities = Services.ModelCapabilities.For(entry);
         Models.Add(entry);
         Persist();
@@ -209,53 +222,45 @@ public partial class MainViewModel
         ? Services.ModelConfigService.GetConfigPath(SelectedModel)
         : "";
 
-    /// <summary>Parameter hints displayed in the left panel of the settings editor.</summary>
-    public ObservableCollection<ParamHint> ParamHints { get; } =
+    /// <summary>
+    /// Podpowiedzi parametrów w lewym panelu edytora ustawień.
+    /// Klucze (nie treść) — teksty pochodzą z zasobów lokalizacyjnych (Hint_&lt;klucz&gt;),
+    /// żeby zmiana języka od razu przekładała podpowiedzi.
+    /// </summary>
+    private static readonly string[] ParamHintKeys =
     [
         // --- wymagane ---
-        new("model", "(WYMAGANE) Ścieżka do pliku .basalt względem basalt_config.json"),
-        new("alias", "Nazwa modelu w API (domyślnie nazwa pliku)"),
+        "model", "alias",
         // --- GPU / karty ---
-        new("gpu", "Karty: 0, 1, [0,1], \"all\" — jak nvidia-smi. Pierwsza = główna"),
-        new("gpu-mode", "Wymagane przy ≥2 kartach: \"split\" | \"peer\" | \"pool\""),
-        new("gpu-share", "Udziały kart: \"3,1\" (proporcjonalnie do gpu)"),
+        "gpu", "gpu-mode", "gpu-share",
         // --- kontekst / KV ---
-        new("max-context", "Limit tokenów kontekstu (np. 8192, 32768, 262144)"),
-        new("kv", "KV cache: \"fp16\" | \"int8\" | \"nvfp4\" | \"k8v4\" | \"k8v5\" (zależne od modelu)"),
-        new("kv-pool", "Pula KV: true | \"full\" | liczba tokenów (np. \"300k\")"),
-        new("kv-resident", "KV w VRAM: \"host\" | \"auto\" | 0 | liczba"),
+        "max-context", "kv", "kv-pool", "kv-resident",
         // --- wydajność ---
-        new("max-running", "Równoległe zapytania (sloty); 1 = domyślnie"),
-        new("min-free-vram-mib", "Min. wolne VRAM (MiB) przed załadowaniem; inaczej 503"),
-        new("min-free-vram-wait", "Czas oczekiwania na VRAM (s); 0 = bez limitu"),
-        new("idle-unload", "Pełny unload po bezczynności — zwolnienie VRAM"),
-        new("idle-sleep", "Sleep po bezczynności (VRAM→RAM; Linux only)"),
+        "max-running", "min-free-vram-mib", "min-free-vram-wait", "idle-unload", "idle-sleep",
         // --- vision ---
-        new("vision", "Nr GPU (sidecar) | \"cpu\" | \"dynamic\" — obsługa obrazów/wideo"),
-        new("video-max-tokens", "Maks. tokenów wideo (wymaga vision + FFmpeg)"),
+        "vision", "video-max-tokens",
         // --- próbkowanie ---
-        new("temperature", "0.0–2.0 (domyślnie z pakietu; np. 0.7)"),
-        new("top-p", "0.0–1.0 — nucleus sampling"),
-        new("top-k", "Liczba całkowita — top-K sampling"),
-        new("min-p", "0.0–1.0 — minimalne prawdopodobieństwo"),
-        new("repetition-penalty", "1.0 = off; >1.0 kara za powtórzenia"),
-        new("penalty-last-n", "Okno kar za powtórzenia (tokeny)"),
-        new("presence-penalty", "Kara za obecność tokenu"),
-        new("frequency-penalty", "Kara za częstotliwość tokenu"),
-        new("seed", "Stałe ziarno = powtarzalne outputy"),
+        "temperature", "top-p", "top-k", "min-p", "repetition-penalty", "penalty-last-n",
+        "presence-penalty", "frequency-penalty", "seed",
         // --- reasoning / thinking ---
-        new("reasoning-effort", "\"low\" | \"medium\" | \"high\" (poziomy zależne od modelu)"),
-        new("reasoning-budget-tokens", "Budżet tokenów na rozumowanie"),
-        new("reasoning-wrap-up", "\"model\" | \"bare\" — zachowanie przy wyczerpaniu budżetu"),
-        new("answer-room", "Tokeny na odpowiedź: \"auto\" | liczba (0 = brak)"),
-        new("thinking-loop-tokens", "Zakończ thinking gdy token powtarza się N razy (0=off)"),
-        new("thinking-max-codeblocks", "Maks. bloków kodu w thinking (np. 6)"),
+        "reasoning-effort", "reasoning-budget-tokens", "reasoning-wrap-up", "answer-room",
+        "thinking-loop-tokens", "thinking-max-codeblocks",
         // --- format / grammars ---
-        new("grammar", "true/false — wymuszanie JSON schemas i tool calls"),
-        new("fit-max-tokens", "true — clamp max_tokens do pozostałego kontekstu (zamiast 400)"),
+        "grammar", "fit-max-tokens",
         // --- inne ---
-        new("expert-profile", "Które ekspertrea startują w VRAM (MoE)"),
+        "expert-profile",
     ];
+
+    /// <summary>Podpowiedzi parametrów — teksty z zasobów (lokalizowane, odświeżane przy zmianie języka).</summary>
+    public ObservableCollection<ParamHint> ParamHints { get; } = [];
+
+    /// <summary>Przebudowuje listę podpowiedzi z bieżąco wybranym językiem.</summary>
+    private void RebuildParamHints()
+    {
+        ParamHints.Clear();
+        foreach (var key in ParamHintKeys)
+            ParamHints.Add(new ParamHint(key, Localization.Loc.T("Hint_" + key.Replace('-', '_'))));
+    }
 
     /// <summary>Saves the JSON editor content to the per-model config file.</summary>
     [RelayCommand]

@@ -18,16 +18,18 @@ public class AppUpdateService(HttpClient http)
 {
     private const string Repo = "kol19pl/Bazil-basalt-runer-desktop";
 
+    /// <summary>Maksymalny czas bezczynności pobierania (jak w EngineService).</summary>
+    private static readonly TimeSpan DownloadIdleTimeout = TimeSpan.FromSeconds(60);
+
     /// <summary>Katalog na pobrane aktualizacje — sprzątany przy starcie aplikacji.</summary>
     public static string UpdateCacheDir =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BasaltRunner", "updates");
 
     public async Task<AppReleaseInfo?> GetLatestAppReleaseAsync(CancellationToken ct = default)
     {
-        using var resp = await http.GetAsync($"https://api.github.com/repos/{Repo}/releases/latest", ct);
-        if (!resp.IsSuccessStatusCode)
-            throw new HttpRequestException(Localization.Loc.F("GitHubApiError", (int)resp.StatusCode, Repo));
-        var release = await resp.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
+        // GithubCache: to samo żądanie nie liczy się do limitu GitHub API przy każdym starcie
+        var json = await GithubCache.GetJsonAsync(http, $"https://api.github.com/repos/{Repo}/releases/latest", ct);
+        var release = JsonSerializer.Deserialize<JsonElement>(json);
         if (!release.TryGetProperty("tag_name", out var tagEl)) return null;
         var tag = tagEl.GetString() ?? "";
         // release bez assets (np. draft) nie ma tego pola — TryGetProperty zamiast GetProperty
@@ -71,8 +73,20 @@ public class AppUpdateService(HttpClient http)
                     long done = 0;
                     int lastPct = -1;
                     int read;
-                    while ((read = await net.ReadAsync(buffer, ct)) > 0)
+                    while (true)
                     {
+                        // timeout bezczynności: zawieszone połączenie nie może wisieć wiecznie
+                        using var idleCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                        idleCts.CancelAfter(DownloadIdleTimeout);
+                        try
+                        {
+                            read = await net.ReadAsync(buffer, idleCts.Token);
+                        }
+                        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                        {
+                            throw new HttpRequestException(Localization.Loc.T("DownloadStalled"));
+                        }
+                        if (read <= 0) break;
                         await fs.WriteAsync(buffer.AsMemory(0, read), ct);
                         done += read;
                         var pct = total > 0 ? (int)(done * 100 / total) : 0;

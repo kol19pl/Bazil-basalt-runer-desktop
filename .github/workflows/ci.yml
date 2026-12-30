@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# nowe pushe anulują przestarzałe runy tej samej gałęzi/PR
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-and-test:
     runs-on: windows-latest

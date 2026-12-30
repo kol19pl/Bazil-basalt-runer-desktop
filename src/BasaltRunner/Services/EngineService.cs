@@ -27,6 +27,16 @@ public class EngineService(HttpClient http)
         ("jesdga95/basalt", "SrcGeneralLabel", "SrcGeneralDesc"),
     ];
 
+    /// <summary>Stabilne identyfikatory źródeł (niezależne od kolejności na liście w UI).</summary>
+    public const string AmpereRepo = "dunkman/Basalt-Ampere";
+    public const string AdaRepo = "KurrynDev13/Basalt-Ada";
+    public const string GeneralRepo = "jesdga95/basalt";
+
+    /// <summary>Zwraca źródło o podanym repozytorium; fallback = pierwsze źródło (najstarsze, ogólne).</summary>
+    public static EngineSource SourceByRepo(string repo) =>
+        Sources.FirstOrDefault(s => string.Equals(s.Repo, repo, StringComparison.OrdinalIgnoreCase))
+        ?? Sources[^1];
+
     private static EngineSource[]? _cachedSources;
     private static string _cachedLang = "";
 
@@ -76,13 +86,12 @@ public class EngineService(HttpClient http)
         return result;
     }
 
-    /// <summary>Żądanie do GitHub API z czytelnym komunikatem przy błędzie (np. rate limit 403/429).</summary>
+    /// <summary>Żądanie do GitHub API z cache i czytelnym komunikatem przy błędzie (np. rate limit).</summary>
     private async Task<T> GetJsonAsync<T>(string url, CancellationToken ct)
     {
-        using var resp = await http.GetAsync(url, ct);
-        if (!resp.IsSuccessStatusCode)
-            throw new HttpRequestException(Localization.Loc.F("GitHubApiError", (int)resp.StatusCode, url));
-        return await resp.Content.ReadFromJsonAsync<T>(cancellationToken: ct)
+        // GithubCache ogranicza liczbę realnych żądań do api.github.com (limit 60/h na IP)
+        var json = await GithubCache.GetJsonAsync(http, url, ct);
+        return JsonSerializer.Deserialize<T>(json)
             ?? throw new HttpRequestException(Localization.Loc.T("GitHubApiErrorEmpty"));
     }
 
@@ -107,6 +116,10 @@ public class EngineService(HttpClient http)
             asset.Value.GetProperty("size").GetInt64());
     }
 
+    /// <summary>Maksymalny czas bezczynności pobierania — brak bajtów przez tyle czasu
+    /// oznacza zawieszone połączenie; przerywamy zamiast wisieć wiecznie.</summary>
+    private static readonly TimeSpan DownloadIdleTimeout = TimeSpan.FromSeconds(60);
+
     /// <summary>Pobiera i rozpakowuje wydanie; raport postępu: procent (0-100) + komunikat.</summary>
     public async Task DownloadAndExtractAsync(ReleaseInfo release, string targetDir, IProgress<(int pct, string msg)> progress, CancellationToken ct = default)
     {
@@ -129,8 +142,20 @@ public class EngineService(HttpClient http)
                 int lastPct = -1;
                 await using var net = await resp.Content.ReadAsStreamAsync(ct);
                 int read;
-                while ((read = await net.ReadAsync(buffer, ct)) > 0)
+                while (true)
                 {
+                    // timeout bezczynności: zawieszone połączenie nie może wisieć wiecznie
+                    using var idleCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    idleCts.CancelAfter(DownloadIdleTimeout);
+                    try
+                    {
+                        read = await net.ReadAsync(buffer, idleCts.Token);
+                    }
+                    catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                    {
+                        throw new HttpRequestException(Localization.Loc.T("DownloadStalled"));
+                    }
+                    if (read <= 0) break;
                     await fs.WriteAsync(buffer.AsMemory(0, read), ct);
                     done += read;
                     var pct = total > 0 ? (int)(done * 100 / total) : 0;

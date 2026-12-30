@@ -310,4 +310,41 @@
 <data name="InstallerUnsigned" xml:space="preserve"><value>Instalator nie jest podpisany — uruchamiam, ale zachowaj ostrożność.</value></data>
 <data name="InstallerSignatureUnknown" xml:space="preserve"><value>Instalator podpisany nieznany wydawca: {0}. Uruchomienie wstrzymane.</value></data>
 <data name="InstallerSignatureCheckFailed" xml:space="preserve"><value>Nie udało się zweryfikować podpisu instalatora: {0}. Uruchomienie wstrzymane.</value></data>
+<data name="DownloadStalled" xml:space="preserve"><value>Pobieranie zatrzymane — brak danych przez 60 s. Połączenie mogło zostać przerwane.</value></data>
+<data name="ModelAlreadyAdded" xml:space="preserve"><value>Ten model jest już na liście.</value></data>
+<data name="GitHubRateLimited" xml:space="preserve"><value>Limit żądań GitHub API wyczerpany (60/godz. na IP). Spróbuj później.</value></data>
+<data name="Hint_alias" xml:space="preserve"><value>Nazwa modelu w API (domyślnie nazwa pliku)</value></data>
+<data name="Hint_answer_room" xml:space="preserve"><value>Tokeny na odpowiedź: "auto" | liczba (0 = brak)</value></data>
+<data name="Hint_expert_profile" xml:space="preserve"><value>Które eksperci startują w VRAM (MoE)</value></data>
+<data name="Hint_fit_max_tokens" xml:space="preserve"><value>true — clamp max_tokens do pozostałego kontekstu (zamiast 400)</value></data>
+<data name="Hint_frequency_penalty" xml:space="preserve"><value>Kara za częstotliwość tokenu</value></data>
+<data name="Hint_gpu" xml:space="preserve"><value>Karty: 0, 1, [0,1], "all" — jak nvidia-smi. Pierwsza = główna</value></data>
+<data name="Hint_gpu_mode" xml:space="preserve"><value>Wymagane przy ≥2 kartach: "split" | "peer" | "pool"</value></data>
+<data name="Hint_gpu_share" xml:space="preserve"><value>Udziały kart: "3,1" (proporcjonalnie do gpu)</value></data>
+<data name="Hint_grammar" xml:space="preserve"><value>true/false — wymuszanie JSON schemas i tool calls</value></data>
+<data name="Hint_idle_sleep" xml:space="preserve"><value>Sleep po bezczynności (VRAM→RAM; Linux only)</value></data>
+<data name="Hint_idle_unload" xml:space="preserve"><value>Pełny unload po bezczynności — zwolnienie VRAM</value></data>
+<data name="Hint_kv" xml:space="preserve"><value>KV cache: "fp16" | "int8" | "nvfp4" | "k8v4" | "k8v5" (zależne od modelu)</value></data>
+<data name="Hint_kv_pool" xml:space="preserve"><value>Pula KV: true | "full" | liczba tokenów (np. "300k")</value></data>
+<data name="Hint_kv_resident" xml:space="preserve"><value>KV w VRAM: "host" | "auto" | 0 | liczba</value></data>
+<data name="Hint_max_context" xml:space="preserve"><value>Limit tokenów kontekstu (np. 8192, 32768, 262144)</value></data>
+<data name="Hint_max_running" xml:space="preserve"><value>Równoległe zapytania (sloty); 1 = domyślnie</value></data>
+<data name="Hint_min_free_vram_mib" xml:space="preserve"><value>Min. wolne VRAM (MiB) przed załadowaniem; inaczej 503</value></data>
+<data name="Hint_min_free_vram_wait" xml:space="preserve"><value>Czas oczekiwania na VRAM (s); 0 = bez limitu</value></data>
+<data name="Hint_min_p" xml:space="preserve"><value>0.0–1.0 — minimalne prawdopodobieństwo</value></data>
+<data name="Hint_model" xml:space="preserve"><value>(WYMAGANE) Ścieżka do pliku .basalt względem basalt_config.json</value></data>
+<data name="Hint_penalty_last_n" xml:space="preserve"><value>Okno kar za powtórzenia (tokeny)</value></data>
+<data name="Hint_presence_penalty" xml:space="preserve"><value>Kara za obecność tokenu</value></data>
+<data name="Hint_reasoning_budget_tokens" xml:space="preserve"><value>Budżet tokenów na rozumowanie</value></data>
+<data name="Hint_reasoning_effort" xml:space="preserve"><value>"low" | "medium" | "high" (poziomy zależne od modelu)</value></data>
+<data name="Hint_reasoning_wrap_up" xml:space="preserve"><value>"model" | "bare" — zachowanie przy wyczerpaniu budżetu</value></data>
+<data name="Hint_repetition_penalty" xml:space="preserve"><value>1.0 = off; &gt;1.0 kara za powtórzenia</value></data>
+<data name="Hint_seed" xml:space="preserve"><value>Stałe ziarno = powtarzalne outputy</value></data>
+<data name="Hint_temperature" xml:space="preserve"><value>0.0–2.0 (domyślnie z pakietu; np. 0.7)</value></data>
+<data name="Hint_thinking_loop_tokens" xml:space="preserve"><value>Zakończ thinking gdy token powtarza się N razy (0=off)</value></data>
+<data name="Hint_thinking_max_codeblocks" xml:space="preserve"><value>Maks. bloków kodu w thinking (np. 6)</value></data>
+<data name="Hint_top_k" xml:space="preserve"><value>Liczba całkowita — top-K sampling</value></data>
+<data name="Hint_top_p" xml:space="preserve"><value>0.0–1.0 — nucleus sampling</value></data>
+<data name="Hint_video_max_tokens" xml:space="preserve"><value>Maks. tokenów wideo (wymaga vision + FFmpeg)</value></data>
+<data name="Hint_vision" xml:space="preserve"><value>Nr GPU (sidecar) | "cpu" | "dynamic" — obsługa obrazów/wideo</value></data>
 </root>

@@ -6,3 +6,6 @@ install.log
 installer/*.msi
 installer/*.wixpdb
 installer/install.log
+.localpilot/
+# artefakty wydania (zip z release) w katalogu głównym
+/*.zip

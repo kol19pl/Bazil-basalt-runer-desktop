@@ -70,34 +70,9 @@ public static class ModelConfigService
     /// </summary>
     public static string ToJson(ModelEntry model)
     {
-        var config = new EngineModelConfig
-        {
-            Path = model.Path.Replace('\\', '/'),
-            Alias = string.IsNullOrWhiteSpace(model.Alias)
-                ? Path.GetFileNameWithoutExtension(model.Path)
-                : model.Alias,
-            Gpu = model.GpuAll ? null : model.Gpu,
-            GpuMode = model.GpuMode,
-            Kv = model.Kv,
-            MaxContext = model.MaxContext,
-            MaxRunning = model.MaxRunning,
-            Vision = model.Vision,
-            IdleSleep = model.IdleSleep,
-            MinFreeVramMib = model.MinFreeVramMib,
-            KvPool = model.KvPool,
-            VideoMaxTokens = model.VideoMaxTokens,
-            IdleUnload = model.IdleUnload,
-            Grammar = model.Grammar,
-            ReasoningEffort = model.ReasoningEffort,
-            ThinkingLoopTokens = model.ThinkingLoopTokens,
-            ReasoningWrapUp = model.ReasoningWrapUp,
-            Temperature = model.Temperature,
-            TopP = model.TopP,
-            TopK = model.TopK,
-            MinP = model.MinP,
-            RepetitionPenalty = model.RepetitionPenalty,
-            PenaltyLastN = model.PenaltyLastN,
-        };
+        // wspólny mapper; GpuAll nie trafia do configu silnika (patrz ModelEntry.Gpu)
+        var config = EngineModelMapper.Map(model);
+        if (model.GpuAll) config.Gpu = null;
         return JsonSerializer.Serialize(config, AppSettings.JsonOptions);
     }
 

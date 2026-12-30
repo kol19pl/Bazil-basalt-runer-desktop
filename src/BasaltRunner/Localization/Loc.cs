@@ -1,3 +1,4 @@
+using System.Collections;
 using System.ComponentModel;
 using System.Data;
 using System.Globalization;
@@ -61,6 +62,17 @@ public static class Loc
 
     /// <summary>Formatowany komunikat z klucza (argumenty jak w string.Format).</summary>
     public static string F(string key, params object?[] args) => string.Format(T(key), args);
+
+    /// <summary>
+    /// Czy klucz istnieje w bieżącej lokalizacji (dla testów spójności kluczy resx).
+    /// ResourceManager.GetString zwraca null dla nieistniejących kluczy.
+    /// </summary>
+    public static bool HasKey(string key) => Res.GetString(key, CultureInfo.CurrentUICulture) is not null;
+
+    /// <summary>Wszystkie klucze zdefiniowane w zbiorze neutralnym (Strings.resx).</summary>
+    public static IEnumerable<string> AllKeys => Res.GetResourceSet(CultureInfo.InvariantCulture, createIfNotExists: false, tryParents: false)!
+        .Cast<DictionaryEntry>()
+        .Select(e => (string)e.Key);
 }
 
 /// <summary>Binding do tłumaczenia w XAML: {x:Static loc:TrKeyConverter.Instance} + ConverterParameter = klucz.</summary>

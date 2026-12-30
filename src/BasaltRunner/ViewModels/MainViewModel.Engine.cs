@@ -81,11 +81,12 @@ public partial class MainViewModel
             return;
         }
         var upper = gpu.ToUpperInvariant();
+        // identyfikacja po repozytorium, nie po indeksie — kolejność listy w UI może się zmienić
         EngineSource recommended = upper.Contains("RTX 30") || upper.Contains("SM_86") || upper.Contains("AMPERE")
-            ? EngineSources[0]
+            ? EngineService.SourceByRepo(EngineService.AmpereRepo)
             : upper.Contains("RTX 40") || upper.Contains("ADA")
-                ? EngineSources[1]
-                : EngineSources[2];
+                ? EngineService.SourceByRepo(EngineService.AdaRepo)
+                : EngineService.SourceByRepo(EngineService.GeneralRepo);
         SelectedEngineSource ??= recommended;
         RecommendedEngineText = Localization.Loc.F("GpuDetected", gpu, recommended.Label);
     }
