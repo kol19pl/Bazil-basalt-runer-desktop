@@ -274,6 +274,31 @@ public partial class MainViewModel
         JsonEditor.UpdateHintStatesPublic();
     }
 
+    /// <summary>
+    /// Wznowienie pobrania spoza bieżącej listy katalogu (skan przy starcie):
+    /// znajduje wpis katalogu po RepoId i pobiera plik — DownloadFileAsync sam
+    /// wznawia od offsetu .part (HTTP Range). Brak wpisu w katalogu = brak akcji.
+    /// </summary>
+    private async Task ResumeIncompleteAsync(string repoId, string fileName)
+    {
+        var entry = Catalog.FirstOrDefault(c => string.Equals(c.RepoId, repoId, StringComparison.OrdinalIgnoreCase));
+        if (entry is null)
+        {
+            StatusText = Localization.Loc.F("ResumeSourceMissing", fileName);
+            return;
+        }
+        // pobranie listy plików repozytorium (jeśli jeszcze niewczytana) i znalezienie pliku
+        await entry.LoadFilesAsync();
+        var file = entry.Files.FirstOrDefault(f => string.Equals(f.Name, fileName, StringComparison.OrdinalIgnoreCase));
+        if (file is null)
+        {
+            StatusText = Localization.Loc.F("ResumeFileMissing", fileName);
+            return;
+        }
+        SelectedTab = MainWindowTab.Downloads;
+        await entry.DownloadAsync(file);
+    }
+
     /// <summary>Saves the JSON editor content to the per-model config file.</summary>
     [RelayCommand]
     private void SaveModelConfigJson()

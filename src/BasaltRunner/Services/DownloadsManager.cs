@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.IO;
+using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -71,6 +73,72 @@ public partial class DownloadsManager : ObservableObject
         _byPath[destPath] = item;
         Items.Add(item);
         return item;
+    }
+
+    /// <summary>Sidecar z metadanymi pobrania obok .part — pozwala wznowić po restarcie aplikacji.</summary>
+    private record DownloadMeta(string RepoId, string FileName, long Size);
+
+    private static string MetaPath(string destPath) => destPath + ".meta";
+
+    /// <summary>
+    /// Skanuje katalog modeli przy starcie: każdy plik .part (+ opcjonalnie .meta)
+    /// staje się wierszem "przerwane — można wznowac" w menedżerze pobierania.
+    /// </summary>
+    public void ScanIncomplete(string modelsDir, Func<string, string, Task> resumeAction)
+    {
+        if (!Directory.Exists(modelsDir)) return;
+        foreach (var part in Directory.GetFiles(modelsDir, "*.part"))
+        {
+            var dest = part[..^".part".Length];
+            if (_byPath.ContainsKey(dest)) continue;
+            var name = Path.GetFileName(dest);
+            string sizeText = "";
+            var meta = ReadMeta(part);
+            if (meta is not null)
+                sizeText = meta.Size > 0 ? SizeFormatter.Format(meta.Size) : "";
+            else if (File.Exists(dest))
+                sizeText = SizeFormatter.Format(new FileInfo(dest).Length);
+            var item = Register(DownloadKind.Model, name, dest, sizeText);
+            if (meta is not null)
+                item.Resume = () => resumeAction(meta.RepoId, name);
+            item.Status = Localization.Loc.T("DownloadInterrupted");
+            try
+            {
+                var partLen = new FileInfo(part).Length;
+                item.Progress = meta is { Size: > 0 } ? partLen * 100.0 / meta.Size : 0;
+            }
+            catch { /* statystyka nie może wywrócić skanu */ }
+        }
+    }
+
+    private static DownloadMeta? ReadMeta(string partPath)
+    {
+        try
+        {
+            var metaFile = partPath + ".meta";
+            if (!File.Exists(metaFile)) return null;
+            return JsonSerializer.Deserialize<DownloadMeta>(File.ReadAllText(metaFile));
+        }
+        catch
+        {
+            return null; // uszkodzony sidecar — wiersz bez akcji wznowienia
+        }
+    }
+
+    /// <summary>Zapisuje sidecar z metadanymi przy rozpoczęciu pobierania (po rejestracji).</summary>
+    public void WriteMeta(string destPath, string repoId, string fileName, long size)
+    {
+        try
+        {
+            File.WriteAllText(MetaPath(destPath), JsonSerializer.Serialize(new DownloadMeta(repoId, fileName, size)));
+        }
+        catch { /* best effort — bez sidecar-a pobranie po restarcie nie będzie miało akcji wznowienia */ }
+    }
+
+    /// <summary>Usuwa sidecar po zakończonym pobraniu.</summary>
+    public void DeleteMeta(string destPath)
+    {
+        try { if (File.Exists(MetaPath(destPath))) File.Delete(MetaPath(destPath)); } catch { /* best effort */ }
     }
 
     /// <summary>Aktualizuje postęp pobierania (woływana z pętli pobierania).</summary>

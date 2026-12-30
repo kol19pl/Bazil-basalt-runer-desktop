@@ -359,4 +359,7 @@
 <data name="BtnFormatJson" xml:space="preserve"><value>Sformatuj</value></data>
 <data name="HintFilterTooltip" xml:space="preserve"><value>Filtruj podpowiedzi — wpisuj, aby zawęzić listę kluczy.</value></data>
 <data name="HintInJsonBadge" xml:space="preserve"><value>W JSON-ie</value></data>
+<data name="ResumeSourceMissing" xml:space="preserve"><value>Nie znaleziono źródła w katalogu: {0}. Nie można wznowić.</value></data>
+<data name="ResumeFileMissing" xml:space="preserve"><value>Nie znaleziono pliku {0} w katalogu źródła.</value></data>
+<data name="DownloadInterrupted" xml:space="preserve"><value>Przerwane — można wznowić</value></data>
 </root>

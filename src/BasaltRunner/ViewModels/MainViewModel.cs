@@ -88,6 +88,9 @@ public partial class MainViewModel : ObservableObject
         _modelsDir = string.IsNullOrWhiteSpace(_settings.ModelsDir)
             ? Path.Combine(_settings.DataDir, "models")
             : _settings.ModelsDir;
+        // przerwane pobrania z poprzednich sesji (.part w katalogu modeli) —
+        // menedżer pobierania widzi je od razu i oferuje wznowienie
+        Downloads.ScanIncomplete(_modelsDir, ResumeIncompleteAsync);
         // ustawienia nie są jeszcze w pełni załadowane w VM (m.in. _modelsDir);
         // Persist() w czasu konstrukcji nadpisałby settings.json niepełnymi danymi
         _isInitializing = true;

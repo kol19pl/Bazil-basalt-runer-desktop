@@ -171,6 +171,8 @@ public partial class CatalogItemViewModel(ICatalogEntry item, ModelCatalogServic
         // śledzenie w menedżerze pobierań: wiersz postępu + wznawianie z .part
         var item = Downloads.Register(Services.DownloadKind.Model, file.Name, file.DestPath, file.SizeText);
         item.Resume = () => DownloadAsync(file);
+        // sidecar z metadanymi — pobranie można wznowić także po restarcie aplikacji
+        Downloads.WriteMeta(file.DestPath, Item.RepoId, file.Name, file.File.Size);
         Downloads.MarkActive(file.DestPath, true);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, cts.Token);
         try
@@ -186,6 +188,7 @@ public partial class CatalogItemViewModel(ICatalogEntry item, ModelCatalogServic
             file.Progress = 100;
             file.IsDownloaded = true;
             Downloads.MarkCompleted(file.DestPath);
+            Downloads.DeleteMeta(file.DestPath);
         }
         catch (OperationCanceledException)
         {
